@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'config.dart';
 import 'auth_page.dart';
-import 'preview_home.dart';
+import 'home.dart';
 import 'ui.dart';
 
 Future<void> main() async {
@@ -45,7 +45,7 @@ class _AuthGateState extends State<AuthGate> {
   @override void dispose(){subscription?.cancel();super.dispose();}
   @override Widget build(BuildContext context){
     final user=auth.currentUser;
-    if(user!=null && !recovery) return HomePage(key: ValueKey(user.id), initialName: (user.userMetadata?['full_name'] as String?) ?? 'Member', email: user.email ?? '', onSignOut: () async { await auth.signOut(); });
+    if(user!=null && !recovery) return HomePage(key: ValueKey(user.id), user: user);
     return AuthPage(onRecovery:(value){if(mounted) setState(()=>recovery=value);});
   }
 }
