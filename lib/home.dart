@@ -99,13 +99,13 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
               const CircleAvatar(radius:58,backgroundColor:Color(0xFFD8EFE4),
                 child:Icon(Icons.alarm,size:60,color:green)),
               const SizedBox(height:24),
-              const Text('Medicine alarm',style:TextStyle(fontSize:30,fontWeight:FontWeight.bold,color:ink)),
+              Text('Medicine alarm',style:TextStyle(fontSize:30,fontWeight:FontWeight.bold,color: Theme.of(context).colorScheme.onSurface)),
               const SizedBox(height:18),
               Text('${row['medicine_name']}',textAlign:TextAlign.center,
                 style:const TextStyle(fontSize:25,fontWeight:FontWeight.bold)),
-              Text('${row['dose']}',style:const TextStyle(fontSize:18,color:muted)),
+              Text('${row['dose']}',style:TextStyle(fontSize:18,color: Theme.of(context).colorScheme.onSurfaceVariant)),
                Text('Scheduled: ${TimeOfDay.fromDateTime(DateTime.parse(row['scheduled_at'] as String).toLocal()).format(context)}',
-                 style:const TextStyle(fontSize:16,color:muted)),
+                 style:TextStyle(fontSize:16,color: Theme.of(context).colorScheme.onSurfaceVariant)),
               const SizedBox(height:18),
               const Text('Have you taken your prescribed dose?',textAlign:TextAlign.center),
               const SizedBox(height:24),
@@ -266,8 +266,9 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     healthValues: {for (final kind in ['Heart rate', 'Weight', 'Blood pressure', 'Water intake']) kind: latest(kind)},
     onAppointments: () => Navigator.push(context, MaterialPageRoute(builder: (_) => appointmentsScreen())),
     onRefresh: load, loading: loading, error: error,
+    onMedicineReport: openReport,
   );
-  Widget metric(String kind,IconData icon,Color c)=>Panel(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[CircleAvatar(backgroundColor:c.withAlpha(25),child:Icon(icon,color:c)),gap(12),Text(kind,style:const TextStyle(color:muted,fontSize:12)),Text(latest(kind),style:const TextStyle(color:ink,fontSize:18,fontWeight:FontWeight.bold))]));
+  Widget metric(String kind,IconData icon,Color c)=>Panel(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[CircleAvatar(backgroundColor:c.withAlpha(25),child:Icon(icon,color:c)),gap(12),Text(kind,style:TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant,fontSize:12)),Text(latest(kind),style:TextStyle(color: Theme.of(context).colorScheme.onSurface,fontSize:18,fontWeight:FontWeight.bold))]));
   Widget stepCard(){final count=tracker.todayCount;final progress=((count??0)/goal).clamp(0.0,1.0).toDouble();return Container(padding:const EdgeInsets.all(22),decoration:BoxDecoration(gradient:const LinearGradient(colors:[Color(0xFF0E5644),Color(0xFF1D9272)]),borderRadius:BorderRadius.circular(26)),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[const Text('DAILY ACTIVITY',style:TextStyle(color:Colors.white70,fontWeight:FontWeight.w600,letterSpacing:1.4)),gap(),Row(children:[Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(count?.toString()??'--',style:const TextStyle(color:Colors.white,fontSize:46,fontWeight:FontWeight.bold)),const Text('Steps today',style:TextStyle(color:Colors.white)),Text('Goal: $goal steps',style:const TextStyle(color:Colors.white70))])),SizedBox(width:90,height:90,child:Stack(alignment:Alignment.center,children:[SizedBox.expand(child:CircularProgressIndicator(value:progress,strokeWidth:9,color:const Color(0xFFB6F2DA),backgroundColor:Colors.white24)),Text('${(progress*100).round()}%',style:const TextStyle(color:Colors.white,fontSize:19,fontWeight:FontWeight.bold))]))]),gap(),Text(tracker.status,style:const TextStyle(color:Colors.white70)),if(!tracker.connected&&!tracker.connecting)...[gap(8),FilledButton.tonal(onPressed:()=>tracker.connect(requestPermission:true),child:const Text('Allow Health Connect'))]]));}
   bool lowStock(RowData m) {
     final stock=m['stock_quantity'] as int?;
@@ -279,7 +280,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     return Panel(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
       const Row(children:[Icon(Icons.warning_amber_rounded,color:Colors.orange),SizedBox(width:8),Expanded(child:Text('Low medicine stock',style:TextStyle(fontSize:18,fontWeight:FontWeight.bold)))]),
       for(final m in low) ListTile(contentPadding:EdgeInsets.zero,title:Text(m['name'].toString()),subtitle:Text("${m['stock_quantity']} units remaining"),trailing:TextButton(onPressed:saving?null:()=>updateStock(m),child:const Text('Update stock'))),
-      const Text('Check your supply and contact your pharmacy or prescriber if needed.',style:TextStyle(color:muted,fontSize:12)),
+      Text('Check your supply and contact your pharmacy or prescriber if needed.',style:TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant,fontSize:12)),
     ]));
   }
 
@@ -328,12 +329,12 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
           const Icon(Icons.local_fire_department_outlined,color:Colors.orange),
           Text(kcal==null?'-- kcal':'${kcal.round()} kcal',style:const TextStyle(fontSize:22,fontWeight:FontWeight.bold)),
-          const Text('Estimated active calories',style:TextStyle(color:muted,fontSize:12)),
+          Text('Estimated active calories',style:TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant,fontSize:12)),
         ])),
         Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
           const Icon(Icons.directions_walk,color:green),
           Text(km==null?'-- km':'${km.toStringAsFixed(2)} km',style:const TextStyle(fontSize:22,fontWeight:FontWeight.bold)),
-          const Text('Estimated distance',style:TextStyle(color:muted,fontSize:12)),
+          Text('Estimated distance',style:TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant,fontSize:12)),
         ])),
       ]),
       if(height==null||weight==null)TextButton(onPressed:saving?null:editHealthProfile,child:const Text('Add height and weight in Profile')),
@@ -345,7 +346,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         FilledButton.tonalIcon(onPressed:saving?null:logWater,icon:const Icon(Icons.water_drop_outlined),label:const Text('Log water')),
         TextButton(onPressed:saving?null:editHealthProfile,child:const Text('Edit goal')),
       ]),
-      const Text('Walking calories and distance are approximate. Water remaining is based on your chosen goal, not a sensor reading or a medical recommendation.',style:TextStyle(color:muted,fontSize:12)),
+      Text('Walking calories and distance are approximate. Water remaining is based on your chosen goal, not a sensor reading or a medical recommendation.',style:TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant,fontSize:12)),
     ]));
   }
 
@@ -361,9 +362,9 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
             title:Text(m['name'] as String,style:const TextStyle(fontWeight:FontWeight.bold)),
             subtitle:Text('${m['condition_name']??''}\n${m['dose']} • $times\n${frequencyLabel(m)}'),
             trailing:const Icon(Icons.alarm)),
-          if(m['stock_quantity']!=null) Text("Stock: ${m['stock_quantity']} units${lowStock(m)?' • LOW STOCK':''}",style:TextStyle(color:lowStock(m)?Colors.deepOrange:green,fontWeight:FontWeight.w600)),
+          if(m['stock_quantity']!=null) Text("Stock: ${m['stock_quantity']} units${lowStock(m)?' • LOW STOCK':''}",style:TextStyle(color:lowStock(m)?Colors.orange:Theme.of(context).colorScheme.primary,fontWeight:FontWeight.w600)),
           if(doses.isEmpty) Text(scheduledOn(m,DateTime.now())
-              ?'No alarm scheduled today':'Not scheduled today',style:const TextStyle(color:muted)),
+              ?'No alarm scheduled today':'Not scheduled today',style:TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
           for(final dose in doses) ...[
             const Divider(),
             Row(children:[
@@ -371,7 +372,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                 DateTime.parse(dose['scheduled_at'] as String).toLocal()).format(context),
                 style:const TextStyle(fontWeight:FontWeight.bold))),
               Text(doseStatus(dose,DateTime.now()),style:TextStyle(
-                color:dose['status']=='taken'?green:muted)),
+                color:dose['status']=='taken'?Theme.of(context).colorScheme.primary:Theme.of(context).colorScheme.onSurfaceVariant)),
             ]),
             if(!DateTime.parse(dose['scheduled_at'] as String).isAfter(DateTime.now()))
               Wrap(spacing:8,children:[
@@ -422,7 +423,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     OutlinedButton.icon(onPressed:openReport,icon:const Icon(Icons.bar_chart),label:const Text('Medicine report')),
     OutlinedButton.icon(onPressed:openSharing,icon:const Icon(Icons.share),label:const Text('Share with doctor')),
     gap(),
-    const Text('Daily alarms are scheduled 14 days ahead, weekly 35 days and monthly 93 days. Custom dates are scheduled individually. Open SmartVeda regularly to extend recurring alarms. Android permissions and battery settings affect delivery.',style:TextStyle(color:muted,fontSize:12)),
+    Text('Daily alarms are scheduled 14 days ahead, weekly 35 days and monthly 93 days. Custom dates are scheduled individually. Open SmartVeda regularly to extend recurring alarms. Android permissions and battery settings affect delivery.',style:TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant,fontSize:12)),
   ]);
 
   Future<void> enableReminders()async{
@@ -465,8 +466,8 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       await db.from('daily_steps').upsert({'user_id':uid,'day':today,'steps':steps},onConflict:'user_id,day');
     },success:'Today’s steps saved');
   }
-  Widget activityPage()=>page([const SectionTitle('Activity','Track your steps and daily goal'),gap(),stepCard(),gap(),wellness(),gap(),FilledButton.icon(onPressed:saving||tracker.todayCount==null?null:saveSteps,icon:const Icon(Icons.cloud_upload_outlined),label:const Text('Save today’s steps')),gap(),const Text('Today’s steps are read automatically from Health Connect when the app is open. Only steps recorded in Health Connect are available. Save before midnight to keep a daily history.',style:TextStyle(color:muted)),gap(22),const SectionTitle('Step history','Recently saved daily totals'),gap(),if(stepHistory.isEmpty)const EmptyPanel(Icons.bar_chart,'No saved activity yet.'),for(final s in stepHistory)Padding(padding:const EdgeInsets.only(bottom:8),child:Panel(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Row(children:[Text(s['day'] as String),const Spacer(),Text('${s['steps']} steps',style:const TextStyle(fontWeight:FontWeight.bold))]),gap(8),LinearProgressIndicator(value:((s['steps'] as int)/goal).clamp(0.0,1.0).toDouble())])))]);
-  Widget healthPage()=>page([heading('Personal health','Record your own measurements',button:IconButton.filled(onPressed:saving?null:addVital,icon:const Icon(Icons.add))),gap(),Row(children:[Expanded(child:metric('Heart rate',Icons.favorite_outline,Colors.pink)),const SizedBox(width:12),Expanded(child:metric('Weight',Icons.monitor_weight_outlined,Colors.indigo))]),gap(),Row(children:[Expanded(child:metric('Blood pressure',Icons.monitor_heart_outlined,Colors.orange)),const SizedBox(width:12),Expanded(child:metric('Water intake',Icons.water_drop_outlined,Colors.blue))]),gap(20),const SectionTitle('Records','Latest measurements first'),gap(),if(vitals.isEmpty)const EmptyPanel(Icons.monitor_heart_outlined,'No records yet.'),for(final v in vitals)Padding(padding:const EdgeInsets.only(bottom:8),child:Panel(padding:const EdgeInsets.all(8),child:ListTile(title:Text('${v['kind']}: ${v['value']} ${units(v['kind'] as String)}'),subtitle:Text(dayKey(DateTime.parse(v['created_at'] as String).toLocal())),trailing:IconButton(onPressed:saving?null:()async{if(await confirmDelete('record')&&mounted)await action(()async{await db.from('vitals').delete().eq('id',v['id']).eq('user_id',uid);});},icon:const Icon(Icons.delete_outline))))),gap(),const Text('These are manually entered records, not diagnoses or sensor measurements.',style:TextStyle(color:muted))]);
+  Widget activityPage()=>page([const SectionTitle('Activity','Track your steps and daily goal'),gap(),stepCard(),gap(),wellness(),gap(),FilledButton.icon(onPressed:saving||tracker.todayCount==null?null:saveSteps,icon:const Icon(Icons.cloud_upload_outlined),label:const Text('Save today’s steps')),gap(),Text('Today’s steps are read automatically from Health Connect when the app is open. Only steps recorded in Health Connect are available. Save before midnight to keep a daily history.',style:TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),gap(22),const SectionTitle('Step history','Recently saved daily totals'),gap(),if(stepHistory.isEmpty)const EmptyPanel(Icons.bar_chart,'No saved activity yet.'),for(final s in stepHistory)Padding(padding:const EdgeInsets.only(bottom:8),child:Panel(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Row(children:[Text(s['day'] as String),const Spacer(),Text('${s['steps']} steps',style:const TextStyle(fontWeight:FontWeight.bold))]),gap(8),LinearProgressIndicator(value:((s['steps'] as int)/goal).clamp(0.0,1.0).toDouble())])))]);
+  Widget healthPage()=>page([heading('Personal health','Record your own measurements',button:IconButton.filled(onPressed:saving?null:addVital,icon:const Icon(Icons.add))),gap(),Row(children:[Expanded(child:metric('Heart rate',Icons.favorite_outline,Colors.pink)),const SizedBox(width:12),Expanded(child:metric('Weight',Icons.monitor_weight_outlined,Colors.indigo))]),gap(),Row(children:[Expanded(child:metric('Blood pressure',Icons.monitor_heart_outlined,Colors.orange)),const SizedBox(width:12),Expanded(child:metric('Water intake',Icons.water_drop_outlined,Colors.blue))]),gap(20),const SectionTitle('Records','Latest measurements first'),gap(),if(vitals.isEmpty)const EmptyPanel(Icons.monitor_heart_outlined,'No records yet.'),for(final v in vitals)Padding(padding:const EdgeInsets.only(bottom:8),child:Panel(padding:const EdgeInsets.all(8),child:ListTile(title:Text('${v['kind']}: ${v['value']} ${units(v['kind'] as String)}'),subtitle:Text(dayKey(DateTime.parse(v['created_at'] as String).toLocal())),trailing:IconButton(onPressed:saving?null:()async{if(await confirmDelete('record')&&mounted)await action(()async{await db.from('vitals').delete().eq('id',v['id']).eq('user_id',uid);});},icon:const Icon(Icons.delete_outline))))),gap(),Text('These are manually entered records, not diagnoses or sensor measurements.',style:TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant))]);
   Future<void> addVital()async{final value=TextEditingController();String kind='Weight';final record=await showDialog<RowData>(context:context,builder:(c)=>StatefulBuilder(builder:(c,refresh)=>AlertDialog(title:const Text('Add health record'),content:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,children:[DropdownButton<String>(isExpanded:true,value:kind,items:['Weight','Heart rate','Blood pressure','Water intake'].map((k)=>DropdownMenuItem(value:k,child:Text(k))).toList(),onChanged:(v){if(v!=null)refresh(()=>kind=v);}),gap(),TextField(controller:value,maxLength:50,keyboardType:kind=='Blood pressure'?TextInputType.text:const TextInputType.numberWithOptions(decimal:true),decoration:InputDecoration(labelText:units(kind),hintText:kind=='Blood pressure'?'120/80':null))])),actions:[TextButton(onPressed:()=>Navigator.pop(c),child:const Text('Cancel')),FilledButton(onPressed:(){final text=value.text.trim();final n=double.tryParse(text);final valid=kind=='Blood pressure'?RegExp(r'^\d{2,3}/\d{2,3}$').hasMatch(text):n!=null&&n.isFinite&&n>0;if(!valid){message(c,'Enter a valid positive measurement.');return;}Navigator.pop(c,{'kind':kind,'value':text});},child:const Text('Save'))])));await Future<void>.delayed(const Duration(milliseconds:350));value.dispose();if(record!=null&&mounted)await action(()async{await db.from('vitals').insert({...record,'user_id':uid});});}
   Widget profilePage() => ProfilePage(
     userName: name, email: widget.user.email ?? '', stepGoal: goal, saving: saving,
@@ -475,7 +476,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       await db.from('profiles').update({'full_name': newName, 'step_goal': newGoal}).eq('user_id', uid);
     }),
     onAppointments: () => Navigator.push(context, MaterialPageRoute(builder: (_) => appointmentsScreen())),
-    onActivity: () => setState(() => tab = 2), onSignOut: signOut,
+    onActivity: () => setState(() => tab = 2), onSignOut: signOut, onMedicineReport: openReport,
   );
   Future<void> signOut()async{if(refreshingAlarms){message(context,'Alarm refresh in progress. Please try again shortly.');return;}setState(()=>saving=true);try{await Reminders.cancelAll();}catch(_){if(mounted)message(context,'Could not clear local reminders. Check notification settings.');}try{await db.auth.signOut();}catch(_){if(mounted)message(context,'Sign out failed. Try again.');}finally{if(mounted)setState(()=>saving=false);}}
   Widget appointmentsScreen()=>AppointmentsPage(uid:uid);
@@ -512,5 +513,5 @@ class _AppointmentsPageState extends State<AppointmentsPage>{
     if(ok!=true||!mounted)return;setState(()=>busy=true);
     try{await db.from('appointments').delete().eq('user_id',widget.uid).eq('id',row['id']);await load();}catch(_){if(mounted){message(context,'Could not delete appointment.');setState(()=>busy=false);}}
   }
-  @override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:const Text('Appointments')),floatingActionButton:FloatingActionButton(onPressed:busy?null:()=>edit(),child:const Icon(Icons.add)),body:RefreshIndicator(onRefresh:load,child:ListView(physics:const AlwaysScrollableScrollPhysics(),padding:const EdgeInsets.all(20),children:[const SectionTitle('Doctor visits','Keep your upcoming and past appointments'),const SizedBox(height:16),if(busy)const LinearProgressIndicator(),if(problem!=null)Text(problem!),if(rows.isEmpty&&!busy)const EmptyPanel(Icons.calendar_month,'No appointments recorded.'),for(final row in rows)Padding(padding:const EdgeInsets.only(bottom:12),child:Panel(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(row['title'] as String,style:const TextStyle(fontSize:18,fontWeight:FontWeight.bold)),Text('${dayKey(DateTime.parse(row['scheduled_at'] as String).toLocal())} • ${TimeOfDay.fromDateTime(DateTime.parse(row['scheduled_at'] as String).toLocal()).format(context)}',style:const TextStyle(color:muted)),Text(row['notes'] as String),Row(mainAxisAlignment:MainAxisAlignment.end,children:[IconButton(onPressed:busy?null:()=>edit(row),icon:const Icon(Icons.edit_outlined)),IconButton(onPressed:busy?null:()=>remove(row),icon:const Icon(Icons.delete_outline))])]))),const SizedBox(height:60)])));
+  @override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:const Text('Appointments')),floatingActionButton:FloatingActionButton(onPressed:busy?null:()=>edit(),child:const Icon(Icons.add)),body:RefreshIndicator(onRefresh:load,child:ListView(physics:const AlwaysScrollableScrollPhysics(),padding:const EdgeInsets.all(20),children:[const SectionTitle('Doctor visits','Keep your upcoming and past appointments'),const SizedBox(height:16),if(busy)const LinearProgressIndicator(),if(problem!=null)Text(problem!),if(rows.isEmpty&&!busy)const EmptyPanel(Icons.calendar_month,'No appointments recorded.'),for(final row in rows)Padding(padding:const EdgeInsets.only(bottom:12),child:Panel(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(row['title'] as String,style:const TextStyle(fontSize:18,fontWeight:FontWeight.bold)),Text('${dayKey(DateTime.parse(row['scheduled_at'] as String).toLocal())} • ${TimeOfDay.fromDateTime(DateTime.parse(row['scheduled_at'] as String).toLocal()).format(context)}',style:TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),Text(row['notes'] as String),Row(mainAxisAlignment:MainAxisAlignment.end,children:[IconButton(onPressed:busy?null:()=>edit(row),icon:const Icon(Icons.edit_outlined)),IconButton(onPressed:busy?null:()=>remove(row),icon:const Icon(Icons.delete_outline))])]))),const SizedBox(height:60)])));
 }

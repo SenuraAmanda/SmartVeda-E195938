@@ -100,7 +100,7 @@ class _CustomDaysDialogState extends State<CustomDaysDialog> {
           IconButton(onPressed:dayKey(DateTime(month.year,month.month+1)).compareTo(limit)<=0?()=>setState(()=>month=DateTime(month.year,month.month+1)):null,icon:const Icon(Icons.chevron_right)),
         ]),
         GridView.count(shrinkWrap:true,physics:const NeverScrollableScrollPhysics(),crossAxisCount:7,children:[
-          for(final label in ['M','T','W','T','F','S','S']) Center(child:Text(label,style:const TextStyle(color:muted))),
+          for(final label in ['M','T','W','T','F','S','S']) Center(child:Text(label,style:TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant))),
           for(int i=0;i<offset;i++) const SizedBox(),
           for(int d=1;d<=last;d++) dateCell(DateTime(month.year,month.month,d),today,limit),
         ]),
@@ -127,7 +127,7 @@ class _CustomDaysDialogState extends State<CustomDaysDialog> {
       child:InkWell(customBorder:const CircleBorder(),onTap:!enabled?null:()=>setState((){
         if(active){selected.remove(key);}else if(selected.length<60){selected.add(key);}
         else{message(context,'Choose up to 60 dates.');}
-      }),child:Center(child:Text('${date.day}',style:TextStyle(color:active?Colors.white:enabled?ink:Colors.grey,fontWeight:active?FontWeight.bold:FontWeight.normal)))),
+      }),child:Center(child:Text('${date.day}',style:TextStyle(color:active?Colors.white:enabled?Theme.of(context).colorScheme.onSurface:Colors.grey,fontWeight:active?FontWeight.bold:FontWeight.normal)))),
     ));
   }
 }

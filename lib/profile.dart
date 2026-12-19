@@ -6,14 +6,14 @@ class ProfilePage extends StatelessWidget {
   final String email;
   final int stepGoal;
   final void Function(String, int) onSave;
-  final VoidCallback? onAppointments, onActivity, onSignOut;
+  final VoidCallback? onAppointments, onActivity, onSignOut, onMedicineReport;
   final bool saving;
   final Map<String,dynamic> health;
   final VoidCallback? onHealthEdit;
 
   const ProfilePage({super.key, required this.userName, required this.onSave,
     this.email = '', this.stepGoal = 10000, this.onAppointments,
-    this.onActivity, this.onSignOut, this.saving = false,
+    this.onActivity, this.onSignOut, this.onMedicineReport, this.saving = false,
     this.health = const {}, this.onHealthEdit});
 
   Future<void> edit(BuildContext context) async {
@@ -57,9 +57,9 @@ class ProfilePage extends StatelessWidget {
         const CircleAvatar(radius: 48, backgroundColor: Color(0xFFD8EFE4),
           child: Icon(Icons.person_outline, color: green, size: 48)),
         const SizedBox(height: 14),
-        Text(userName, style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: ink)),
-        if (email.isNotEmpty) Text(email, style: const TextStyle(color: muted)),
-        Text('Daily goal: $stepGoal steps', style: const TextStyle(color: muted)),
+        Text(userName, style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.onSurface)),
+        if (email.isNotEmpty) Text(email, style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
+        Text('Daily goal: $stepGoal steps', style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
         const SizedBox(height: 14),
         OutlinedButton.icon(onPressed: saving ? null : () => edit(context),
           icon: const Icon(Icons.edit_outlined), label: const Text('Edit name & step goal')),
@@ -76,8 +76,12 @@ class ProfilePage extends StatelessWidget {
         ])),
         const SizedBox(height:16),
       ],
-      if (onAppointments != null || onActivity != null || onSignOut != null)
+      const ThemeSettings(),
+      const SizedBox(height: 16),
+      if (onAppointments != null || onActivity != null || onSignOut != null || onMedicineReport != null)
         Panel(child: Column(children: [
+          if (onMedicineReport != null) ListTile(leading: const Icon(Icons.medication_outlined),
+            title: const Text('My medicine report'), onTap: onMedicineReport),
           if (onAppointments != null) ListTile(leading: const Icon(Icons.calendar_month),
             title: const Text('Appointments'), onTap: onAppointments),
           if (onActivity != null) ListTile(leading: const Icon(Icons.bar_chart),
@@ -86,7 +90,7 @@ class ProfilePage extends StatelessWidget {
             title: const Text('Sign out'), onTap: saving ? null : onSignOut),
         ])),
       const SizedBox(height: 24),
-      const Center(child: Text('SmartVeda • 1.0', style: TextStyle(color: muted))),
+      Center(child: Text('SmartVeda • 1.0', style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant))),
     ]);
   }
 }

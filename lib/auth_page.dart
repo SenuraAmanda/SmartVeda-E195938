@@ -88,8 +88,8 @@ class _AuthPageState extends State<AuthPage> {
     final buttons={'login':'Sign in','register':'Create account','verify':'Verify email','forgot':'Send reset code','recoveryCode':'Verify code','newPassword':'Reset password'};
     final showPassword=mode=='login'||mode=='register'||mode=='newPassword';
     return Scaffold(body:SafeArea(child:Center(child:SingleChildScrollView(padding:const EdgeInsets.all(24),child:ConstrainedBox(constraints:const BoxConstraints(maxWidth:460),child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
-      Container(alignment:Alignment.centerLeft,child:const CircleAvatar(radius:32,backgroundColor:Color(0xFFD8EFE4),child:Icon(Icons.monitor_heart_outlined,size:34,color:green))),
-      const SizedBox(height:16),const Text('SmartVeda',style:TextStyle(color:green,fontSize:24,fontWeight:FontWeight.w800)),
+      Container(alignment:Alignment.centerLeft,child:const SmartVedaLogo(size:64)),
+      const SizedBox(height:16),Text('SmartVeda',style:TextStyle(color:Theme.of(context).colorScheme.primary,fontSize:24,fontWeight:FontWeight.w800)),
       const SizedBox(height:22),SectionTitle(titles[mode]!,mode=='recoveryCode'||mode=='verify'?'Use the one-time code sent to your email.':'Your personal health companion.'),
       const SizedBox(height:24),
       if(mode=='register')... [TextField(controller:name,enabled:!busy,maxLength:100,textCapitalization:TextCapitalization.words,decoration:const InputDecoration(labelText:'Full name',prefixIcon:Icon(Icons.person_outline))),const SizedBox(height:12)],
@@ -101,7 +101,8 @@ class _AuthPageState extends State<AuthPage> {
       const SizedBox(height:14),FilledButton(onPressed:busy?null:submit,child:busy?const SizedBox(width:22,height:22,child:CircularProgressIndicator(strokeWidth:2)):Text(buttons[mode]!)),
       if(mode=='verify'||mode=='recoveryCode')TextButton(onPressed:busy?null:resend,child:const Text('Resend email code')),
       TextButton(onPressed:busy?null:mode=='login'?()=>change('register'):backToLogin,child:Text(mode=='login'?'New here? Create account':'Back to sign in')),
-      const SizedBox(height:12),const Text('Your health records are linked to your account.',textAlign:TextAlign.center,style:TextStyle(color:muted,fontSize:12)),
+      const SizedBox(height:12),Text('Your health records are linked to your account.',textAlign:TextAlign.center,style:TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant,fontSize:12)),
+      TextButton.icon(onPressed:()=>openAppearance(context),icon:const Icon(Icons.brightness_6_outlined),label:const Text('Appearance')),
     ]))))));
   }
 }

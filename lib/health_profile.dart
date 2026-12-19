@@ -39,7 +39,7 @@ class _HealthProfilePageState extends State<HealthProfilePage>{
         decoration:const InputDecoration(labelText:'Daily water goal (mL)',hintText:'Your chosen goal'),
         validator:(v)=>number(v,100,10000,integer:true)),
       const SizedBox(height:12),
-      const Text('Choose a water goal appropriate to you. Follow any fluid limits recommended by your clinician. Steps alone cannot determine hydration needs.',style:TextStyle(color:muted)),
+      Text('Choose a water goal appropriate to you. Follow any fluid limits recommended by your clinician. Steps alone cannot determine hydration needs.',style:TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
       const SizedBox(height:20),
       FilledButton.icon(onPressed:(){
         if(!form.currentState!.validate())return;

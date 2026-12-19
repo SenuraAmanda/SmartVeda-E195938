@@ -37,6 +37,7 @@ class _DoctorDashboardState extends State<DoctorDashboard> {
 
   @override Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: const Text('Doctor dashboard'), actions: [
+      IconButton(onPressed: () => openAppearance(context), tooltip: 'Appearance', icon: const Icon(Icons.brightness_6_outlined)),
       IconButton(onPressed: busy ? null : load, icon: const Icon(Icons.refresh)),
       IconButton(onPressed: () async {
         try { await db.auth.signOut(); }
@@ -53,7 +54,7 @@ class _DoctorDashboardState extends State<DoctorDashboard> {
           await Clipboard.setData(ClipboardData(text: widget.userId));
           if (context.mounted) message(context, 'Doctor ID copied');
         }, icon: const Icon(Icons.copy), label: const Text('Copy ID')),
-        const Text('Share this ID with your patient. They must explicitly grant report access.', style: TextStyle(color: muted)),
+        Text('Share this ID with your patient. They must explicitly grant report access.', style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
       ])),
       const SizedBox(height: 16),
       if (busy) const LinearProgressIndicator(),

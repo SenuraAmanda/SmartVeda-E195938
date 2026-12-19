@@ -10,7 +10,7 @@ class Dashboard extends StatelessWidget {
   final List<Widget> medicineCards;
   final String medicineSummary;
   final Map<String, String> healthValues;
-  final VoidCallback? onAppointments;
+  final VoidCallback? onAppointments, onMedicineReport;
   final Future<void> Function()? onRefresh;
   final bool loading;
   final String? error;
@@ -19,7 +19,7 @@ class Dashboard extends StatelessWidget {
     required this.onOpenTab, this.activityCard, this.stockWarning, this.wellnessCard,
     this.medicineCards = const [],
     this.medicineSummary = 'Your daily schedule',
-    this.healthValues = const {}, this.onAppointments,
+    this.healthValues = const {}, this.onAppointments, this.onMedicineReport,
     this.onRefresh, this.loading = false, this.error});
 
   @override
@@ -29,21 +29,20 @@ class Dashboard extends StatelessWidget {
       padding: const EdgeInsets.all(20),
       children: [
         Row(children: [
-          const CircleAvatar(backgroundColor: Color(0xFFD8EFE4),
-            child: Icon(Icons.monitor_heart_outlined, color: green)),
+          const SmartVedaLogo(size: 46),
           const SizedBox(width: 10),
-          const Text('SmartVeda', style: TextStyle(fontSize: 22,
-            fontWeight: FontWeight.w800, color: ink)),
+          Text('SmartVeda', style: TextStyle(fontSize: 22,
+            fontWeight: FontWeight.w800, color: Theme.of(context).colorScheme.onSurface)),
           const Spacer(),
           IconButton(onPressed: () => onOpenTab(4),
-            icon: const Icon(Icons.account_circle_outlined, size: 32, color: green)),
+            icon: Icon(Icons.account_circle_outlined, size: 32, color: Theme.of(context).colorScheme.primary)),
         ]),
         const SizedBox(height: 22),
-        Text(longDate(DateTime.now()), style: const TextStyle(color: muted)),
+        Text(longDate(DateTime.now()), style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
         const SizedBox(height: 6),
-        Text(greeting(DateTime.now()), style: const TextStyle(fontSize: 24, color: ink)),
-        Text(userName, style: const TextStyle(fontSize: 34, fontWeight: FontWeight.w800, color: ink)),
-        const Text('A healthier day starts here.', style: TextStyle(color: muted)),
+        Text(greeting(DateTime.now()), style: TextStyle(fontSize: 24, color: Theme.of(context).colorScheme.onSurface)),
+        Text(userName, style: TextStyle(fontSize: 34, fontWeight: FontWeight.w800, color: Theme.of(context).colorScheme.onSurface)),
+        Text('A healthier day starts here.', style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
         const SizedBox(height: 24),
         if (loading) const LinearProgressIndicator(),
         if (error != null) Panel(child: Text(error!, style: const TextStyle(color: Colors.red))),
@@ -51,24 +50,29 @@ class Dashboard extends StatelessWidget {
         if (wellnessCard != null) ...[const SizedBox(height: 12), wellnessCard!],
         if (stockWarning != null) ...[const SizedBox(height: 12), stockWarning!],
         const SizedBox(height: 24),
-        section('Medicine reminders', medicineSummary, 1),
+        section(context, 'Medicine reminders', medicineSummary, 1),
+        if (onMedicineReport != null) ...[
+          const SizedBox(height: 8),
+          OutlinedButton.icon(onPressed: onMedicineReport,
+            icon: const Icon(Icons.bar_chart), label: const Text('My medicine report')),
+        ],
         const SizedBox(height: 12),
         if (medicineCards.isEmpty)
           const EmptyPanel(Icons.medication_outlined, 'No medicines added yet.')
         else ...medicineCards,
         const SizedBox(height: 24),
-        section('Personal health', 'Your latest recorded values', 3),
+        section(context, 'Personal health', 'Your latest recorded values', 3),
         const SizedBox(height: 12),
         Row(children: [
-          Expanded(child: metric('Heart rate', '-- bpm', Icons.favorite_outline, Colors.pink)),
+          Expanded(child: metric(context, 'Heart rate', '-- bpm', Icons.favorite_outline, Colors.pink)),
           const SizedBox(width: 12),
-          Expanded(child: metric('Weight', '-- kg', Icons.monitor_weight_outlined, Colors.indigo)),
+          Expanded(child: metric(context, 'Weight', '-- kg', Icons.monitor_weight_outlined, Colors.indigo)),
         ]),
         const SizedBox(height: 12),
         Row(children: [
-          Expanded(child: metric('Blood pressure', '-- mmHg', Icons.monitor_heart_outlined, Colors.orange)),
+          Expanded(child: metric(context, 'Blood pressure', '-- mmHg', Icons.monitor_heart_outlined, Colors.orange)),
           const SizedBox(width: 12),
-          Expanded(child: metric('Water intake', '-- L', Icons.water_drop_outlined, Colors.blue)),
+          Expanded(child: metric(context, 'Water intake', '-- L', Icons.water_drop_outlined, Colors.blue)),
         ]),
         if (onAppointments != null) ...[
           const SizedBox(height: 16),
@@ -81,11 +85,11 @@ class Dashboard extends StatelessWidget {
     return RefreshIndicator(onRefresh: onRefresh!, child: content);
   }
 
-  Widget section(String title, String subtitle, int tab) {
+  Widget section(BuildContext context, String title, String subtitle, int tab) {
     return Row(children: [
       Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(title, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: ink)),
-        Text(subtitle, style: const TextStyle(color: muted, fontSize: 13)),
+        Text(title, style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.onSurface)),
+        Text(subtitle, style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 13)),
       ])),
       TextButton(onPressed: () => onOpenTab(tab), child: const Text('View all')),
     ]);
@@ -121,13 +125,13 @@ class Dashboard extends StatelessWidget {
     );
   }
 
-  Widget metric(String kind, String fallback, IconData icon, Color color) {
+  Widget metric(BuildContext context, String kind, String fallback, IconData icon, Color color) {
     return InkWell(onTap: () => onOpenTab(3), borderRadius: BorderRadius.circular(22),
       child: Panel(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         CircleAvatar(backgroundColor: color.withAlpha(25), child: Icon(icon, color: color)),
         const SizedBox(height: 12),
-        Text(kind, style: const TextStyle(color: muted, fontSize: 12)),
-        Text(healthValues[kind] ?? fallback, style: const TextStyle(color: ink,
+        Text(kind, style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 12)),
+        Text(healthValues[kind] ?? fallback, style: TextStyle(color: Theme.of(context).colorScheme.onSurface,
           fontSize: 18, fontWeight: FontWeight.bold)),
       ])));
   }

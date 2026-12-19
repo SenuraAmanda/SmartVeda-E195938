@@ -8,6 +8,7 @@ import 'ui.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  try { await restoreTheme(); } catch (_) { /* Use system appearance if local storage fails. */ }
   if (supabaseUrl.startsWith('YOUR_') || supabaseKey.startsWith('YOUR_')) {
     runApp(const SetupApp('Add your Supabase URL and publishable key in lib/config.dart.'));
     return;
@@ -22,12 +23,17 @@ Future<void> main() async {
 class SetupApp extends StatelessWidget {
   final String problem;
   const SetupApp(this.problem,{super.key});
-  @override Widget build(BuildContext context) => MaterialApp(theme:appTheme(),debugShowCheckedModeBanner:false,home:Scaffold(body:Center(child:Padding(padding:const EdgeInsets.all(24),child:Text(problem,textAlign:TextAlign.center)))));
+  @override Widget build(BuildContext context) => MaterialApp(theme:appTheme(),darkTheme:appTheme(brightness: Brightness.dark),themeMode:appThemeMode.value,debugShowCheckedModeBanner:false,home:Scaffold(body:Center(child:Padding(padding:const EdgeInsets.all(24),child:Text(problem,textAlign:TextAlign.center)))));
 }
 class SmartVeda extends StatelessWidget {
   const SmartVeda({super.key});
-  @override Widget build(BuildContext context) => MaterialApp(
-    title:'SmartVeda',debugShowCheckedModeBanner:false,theme:appTheme(),home:const AuthGate(),
+  @override Widget build(BuildContext context) => ValueListenableBuilder<ThemeMode>(
+    valueListenable: appThemeMode,
+    builder: (context, mode, _) => MaterialApp(
+      title: 'SmartVeda', debugShowCheckedModeBanner: false,
+      theme: appTheme(), darkTheme: appTheme(brightness: Brightness.dark),
+      themeMode: mode, home: const AuthGate(),
+    ),
   );
 }
 class AuthGate extends StatefulWidget {

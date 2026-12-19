@@ -66,7 +66,7 @@ class _MedicineReportState extends State<MedicineReport> {
   Widget countCard(String label, int value, Color color) => Expanded(
     child: Panel(padding: const EdgeInsets.all(12), child: Column(children: [
       Text('$value', style: TextStyle(color: color, fontSize: 27, fontWeight: FontWeight.bold)),
-      Text(label, textAlign: TextAlign.center, style: const TextStyle(color: muted, fontSize: 12)),
+      Text(label, textAlign: TextAlign.center, style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 12)),
     ])),
   );
 
@@ -78,7 +78,7 @@ class _MedicineReportState extends State<MedicineReport> {
     final unconfirmed = rows.length - taken - skipped;
     final ratio = rows.isEmpty ? 0.0 : taken / rows.length;
     return Scaffold(
-      appBar: AppBar(title: const Text('Medicine report'), actions: [
+      appBar: AppBar(title: Text(widget.editable ? 'My medicine report' : 'Medicine report'), actions: [
         IconButton(onPressed: busy ? null : load, icon: const Icon(Icons.refresh)),
       ]),
       body: RefreshIndicator(onRefresh: load, child: ListView(
@@ -101,20 +101,20 @@ class _MedicineReportState extends State<MedicineReport> {
           if (error != null) Text(error!, style: const TextStyle(color: Colors.red))
           else if (!busy) ...[
             Row(children: [
-              countCard('Taken', taken, green), const SizedBox(width: 8),
+              countCard('Taken', taken, Theme.of(context).colorScheme.primary), const SizedBox(width: 8),
               countCard('Skipped', skipped, Colors.red), const SizedBox(width: 8),
               countCard('Unconfirmed', unconfirmed, Colors.orange),
             ]),
             const SizedBox(height: 14),
             Panel(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              const Text('Confirmed adherence', style: TextStyle(color: muted)),
+              Text('Confirmed adherence', style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
               Text(rows.isEmpty ? 'No due doses' : '${(ratio * 100).toStringAsFixed(1)}%',
-                style: const TextStyle(fontSize: 30, fontWeight: FontWeight.bold, color: green)),
+                style: TextStyle(fontSize: 30, fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.primary)),
               LinearProgressIndicator(value: ratio),
               const SizedBox(height: 8),
               Text('$taken of ${rows.length} recorded scheduled doses.'),
-              const Text('Unconfirmed does not mean the medicine was missed.',
-                style: TextStyle(color: muted, fontSize: 12)),
+              Text('Unconfirmed does not mean the medicine was missed.',
+                style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 12)),
             ])),
             if (pendingSync > 0) Text('$pendingSync response(s) waiting to sync.',
               style: const TextStyle(color: Colors.orange)),

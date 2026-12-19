@@ -59,7 +59,7 @@ class _MedicineEditorState extends State<MedicineEditor>{
     return Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
       const SectionTitle('Dose times','Select one or more times on each scheduled day'),
       const SizedBox(height:8),
-      const Text('Choose times from your prescribed schedule. Presets are editable examples.',style:TextStyle(color:muted)),
+      Text('Choose times from your prescribed schedule. Presets are editable examples.',style:TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
       const SizedBox(height:8),
       Wrap(spacing:8,runSpacing:4,children:[
         for(final entry in presets.entries)
@@ -87,7 +87,7 @@ class _MedicineEditorState extends State<MedicineEditor>{
             IconButton(tooltip:'Remove time',onPressed:()=>toggleTime(minutes,false),icon:const Icon(Icons.close)),
           ]),
         ),
-      Text('${ordered.length} dose time(s) selected',style:const TextStyle(color:muted)),
+      Text('${ordered.length} dose time(s) selected',style:TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
     ]);
   }
   final form=GlobalKey<FormState>();
@@ -142,7 +142,7 @@ class _MedicineEditorState extends State<MedicineEditor>{
         const SizedBox(height:12),
         DropdownButtonFormField<int>(initialValue:monthlyDay,decoration:const InputDecoration(labelText:'Day of month'),
           items:[for(int i=1;i<=31;i++) DropdownMenuItem(value:i,child:Text('$i'))],onChanged:(v){if(v!=null)setState(()=>monthlyDay=v);}),
-        const Text('Months without this day are skipped.',style:TextStyle(color:muted)),
+        Text('Months without this day are skipped.',style:TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
       ],
       if(frequency=='custom')...[
         const SizedBox(height:12),
@@ -157,7 +157,7 @@ class _MedicineEditorState extends State<MedicineEditor>{
       field(stock,'Current stock (units)',number:true,hint:'Leave blank to disable tracking',validate:(s)=>s==null||s.trim().isEmpty?null:integer(s.trim())),
       field(units,'Units used per dose',number:true,validate:(s)=>integer(s,positive:true)),
       field(threshold,'Low stock warning at (units)',number:true,validate:integer),
-      const Text('Stock changes when you confirm Taken. This is inventory tracking, not advice about your dose.',style:TextStyle(color:muted)),
+      Text('Stock changes when you confirm Taken. This is inventory tracking, not advice about your dose.',style:TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
       const SizedBox(height:20),
       FilledButton.icon(onPressed:save,icon:const Icon(Icons.save),label:const Text('Save medicine')),
     ]))),
