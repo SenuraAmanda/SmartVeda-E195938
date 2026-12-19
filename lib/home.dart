@@ -90,6 +90,8 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
               Text('${row['medicine_name']}',textAlign:TextAlign.center,
                 style:const TextStyle(fontSize:25,fontWeight:FontWeight.bold)),
               Text('${row['dose']}',style:const TextStyle(fontSize:18,color:muted)),
+               Text('Scheduled: ${TimeOfDay.fromDateTime(DateTime.parse(row['scheduled_at'] as String).toLocal()).format(context)}',
+                 style:const TextStyle(fontSize:16,color:muted)),
               const SizedBox(height:18),
               const Text('Have you taken your prescribed dose?',textAlign:TextAlign.center),
               const SizedBox(height:24),
@@ -166,9 +168,10 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     catch(_){if(mounted)message(context,'Could not complete this action. Check your connection and try again.');}
     finally{if(mounted)setState(()=>saving=false);}
   }
-  RowData? doseFor(RowData m) {
-    for (final l in logs) { if (l['medicine_id']==m['id']) return l; }
-    return null;
+  List<RowData> dosesFor(RowData m) {
+    return logs.where((l)=>l['medicine_id']==m['id']).toList()
+      ..sort((a,b)=>DateTime.parse(a['scheduled_at'] as String)
+          .compareTo(DateTime.parse(b['scheduled_at'] as String)));
   }
   Future<bool> refreshAlarms() async {
     if (refreshingAlarms) return false;
@@ -218,7 +221,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     activityCard: stepCard(),
     wellnessCard: wellness(),
     stockWarning: stockAlert(),
-    medicineCards: medicines.where((m)=>scheduledOn(m,DateTime.now())||doseFor(m)!=null).take(3).map(medicineTile).toList(),
+    medicineCards: medicines.where((m)=>scheduledOn(m,DateTime.now())||dosesFor(m).isNotEmpty).take(3).map(medicineTile).toList(),
     medicineSummary: '${logs.where((l)=>l['status']=='taken').length} confirmed taken today',
     healthValues: {for (final kind in ['Heart rate', 'Weight', 'Blood pressure', 'Water intake']) kind: latest(kind)},
     onAppointments: () => Navigator.push(context, MaterialPageRoute(builder: (_) => appointmentsScreen())),
@@ -307,8 +310,8 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   }
 
   Widget medicineTile(RowData m) {
-    final dose=doseFor(m);
-    final status=dose==null?(scheduledOn(m,DateTime.now())?'No alarm scheduled today':'Not scheduled today'):doseStatus(dose,DateTime.now());
+    final doses=dosesFor(m);
+    final times=doseTimes(m).map((v)=>doseTimeLabel(context,v)).join(', ');
     return Padding(padding:const EdgeInsets.only(bottom:10),
       child:Panel(padding:const EdgeInsets.all(14),child:Column(
         crossAxisAlignment:CrossAxisAlignment.start,children:[
@@ -316,14 +319,26 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
             leading:const CircleAvatar(backgroundColor:Color(0xFFFFEDD9),
               child:Icon(Icons.medication_outlined,color:Colors.orange)),
             title:Text(m['name'] as String,style:const TextStyle(fontWeight:FontWeight.bold)),
-            subtitle:Text('${m['condition_name']??''}\n${m['dose']} • ${timeLabel(m['hour'] as int,m['minute'] as int)}\n${frequencyLabel(m)}'),
+            subtitle:Text('${m['condition_name']??''}\n${m['dose']} • $times\n${frequencyLabel(m)}'),
             trailing:const Icon(Icons.alarm)),
           if(m['stock_quantity']!=null) Text("Stock: ${m['stock_quantity']} units${lowStock(m)?' • LOW STOCK':''}",style:TextStyle(color:lowStock(m)?Colors.deepOrange:green,fontWeight:FontWeight.w600)),
-          Text(status,style:TextStyle(color:status=='Taken'?green:muted)),
-          if(dose!=null && status!='Scheduled') Wrap(spacing:8,children:[
-            OutlinedButton(onPressed:saving?null:()=>recordDose(dose,'taken'),child:const Text('Taken')),
-            OutlinedButton(onPressed:saving?null:()=>recordDose(dose,'skipped'),child:const Text('Skipped')),
-          ]),
+          if(doses.isEmpty) Text(scheduledOn(m,DateTime.now())
+              ?'No alarm scheduled today':'Not scheduled today',style:const TextStyle(color:muted)),
+          for(final dose in doses) ...[
+            const Divider(),
+            Row(children:[
+              Expanded(child:Text(TimeOfDay.fromDateTime(
+                DateTime.parse(dose['scheduled_at'] as String).toLocal()).format(context),
+                style:const TextStyle(fontWeight:FontWeight.bold))),
+              Text(doseStatus(dose,DateTime.now()),style:TextStyle(
+                color:dose['status']=='taken'?green:muted)),
+            ]),
+            if(!DateTime.parse(dose['scheduled_at'] as String).isAfter(DateTime.now()))
+              Wrap(spacing:8,children:[
+                OutlinedButton(onPressed:saving?null:()=>recordDose(dose,'taken'),child:const Text('Taken')),
+                OutlinedButton(onPressed:saving?null:()=>recordDose(dose,'skipped'),child:const Text('Skipped')),
+              ]),
+          ],
         ])));
   }
 
@@ -391,7 +406,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       }else{
         // Avoid overwriting concurrent dose-related stock changes if the quantity was not edited.
         if(result['stock_quantity']==m['stock_quantity'])result.remove('stock_quantity');
-        final scheduleFields=['condition_name','name','dose','frequency','weekly_days','monthly_day','custom_days','hour','minute','units_per_dose'];
+        final scheduleFields=['condition_name','name','dose','frequency','weekly_days','monthly_day','custom_days','hour','minute','dose_times','units_per_dose'];
         final changed=scheduleFields.any((key)=>result[key].toString()!=m[key].toString());
         if(changed)await Reminders.cancelMedicine(uid,m['id'] as int);
         saved=await db.from('medicines').update(result).eq('id',m['id']).eq('user_id',uid).select().single();

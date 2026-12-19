@@ -24,6 +24,17 @@ void main() {
     final list=nextAlarms({...base,'frequency':'custom','custom_days':['2026-12-11','2026-12-15','2027-05-01']},now);
     expect(list,[DateTime(2026,12,15,8),DateTime(2027,5,1,8)]);
   });
+  test('Multiple dose times are sorted, distinct and skip elapsed times',(){
+    final list=nextAlarms({...base,'frequency':'daily','dose_times':[1200,480,780,780]},now);
+    expect(list.take(3).toList(),[DateTime(2026,12,11,13),DateTime(2026,12,11,20),DateTime(2026,12,12,8)]);
+  });
+  test('Custom selected dates support multiple times',(){
+    final list=nextAlarms({...base,'frequency':'custom','custom_days':['2026-12-12','2026-12-14'],'dose_times':[435,1245]},now);
+    expect(list,[DateTime(2026,12,12,7,15),DateTime(2026,12,12,20,45),DateTime(2026,12,14,7,15),DateTime(2026,12,14,20,45)]);
+  });
+  test('Old medicine retains its original time',(){
+    expect(doseTimes(base),[480]);
+  });
   test('Walking estimate uses height and weight',(){
     expect(estimatedDistanceKm(8000,170),closeTo(5.644,0.001));
     expect(estimatedWalkingCalories(8000,170,70),closeTo(197.54,0.01));

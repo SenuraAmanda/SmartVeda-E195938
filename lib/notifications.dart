@@ -87,16 +87,18 @@ class Reminders {
     final active = await Alarm.getAlarms();
     for (final when in nextAlarms(medicine, now)) {
       final date = dayKey(when);
+      final scheduledAt = when.toUtc().toIso8601String();
       await db.from('medicine_doses').upsert({
         'user_id': uid, 'medicine_id': medicine['id'],
         'medicine_name': medicine['name'], 'dose': medicine['dose'],
         'units_per_dose': medicine['units_per_dose'] ?? 1,
-        'day': date, 'scheduled_at': when.toUtc().toIso8601String(),
-      }, onConflict: 'user_id,medicine_id,day', ignoreDuplicates: true);
+        'day': date, 'scheduled_at': scheduledAt,
+      }, onConflict: 'user_id,medicine_id,scheduled_at', ignoreDuplicates: true);
       final row = await db.from('medicine_doses').select()
           .eq('user_id', uid).eq('medicine_id', medicine['id'])
-          .eq('day', date).single();
+          .eq('scheduled_at', scheduledAt).single();
       if (row['status'] != 'pending') continue;
+      if (await queuedStatus(uid,row['id'] as int) != null) continue;
       final id = row['id'] as int;
       if (active.any((a) => a.id == id)) continue;
       final due = DateTime.parse(row['scheduled_at'] as String).toLocal();
@@ -109,7 +111,7 @@ class Reminders {
     final db = Supabase.instance.client;
     final rows = await db.from('medicine_doses').select('id')
         .eq('user_id', uid).eq('medicine_id', medicineId)
-        .eq('status', 'pending');
+        .eq('status', 'pending').gt('scheduled_at', DateTime.now().toUtc().toIso8601String());
     final active = await Alarm.getAlarms();
     final ids = rows.map((row)=>row['id'] as int).toSet();
     for (final alarm in active) {

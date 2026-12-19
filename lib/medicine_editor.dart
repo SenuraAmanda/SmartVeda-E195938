@@ -19,7 +19,77 @@ class _MedicineEditorState extends State<MedicineEditor>{
   late Set<int> weekdays=weeklyDays(m).toSet();
   late List<String> dates=customDays(m);
   late int monthlyDay=(m['monthly_day'] as int?)??DateTime.now().day;
-  late TimeOfDay time=m.isEmpty?TimeOfDay.now():TimeOfDay(hour:m['hour'] as int,minute:m['minute'] as int);
+  late Set<int> times=doseTimes(m).toSet();
+  static const presets=<int,String>{480:'Morning',780:'Afternoon',1200:'Night'};
+  static const maxTimes=6;
+
+  void toggleTime(int minutes, bool selected) {
+    if (selected && times.length>=maxTimes && !times.contains(minutes)) {
+      message(context,'Choose up to six dose times.');
+      return;
+    }
+    setState(() {
+      if (selected) { times.add(minutes); } else { times.remove(minutes); }
+    });
+  }
+
+  Future<void> customTime([int? previous]) async {
+    final selected=await showTimePicker(
+      context:context,
+      initialTime:previous==null?TimeOfDay.now():TimeOfDay(hour:previous~/60,minute:previous%60),
+    );
+    if (selected==null||!mounted) return;
+    final minutes=selected.hour*60+selected.minute;
+    if (minutes!=previous && times.contains(minutes)) {
+      message(context,'This time is already selected.');
+      return;
+    }
+    if (previous==null && times.length>=maxTimes) {
+      message(context,'Choose up to six dose times.');
+      return;
+    }
+    setState(() {
+      if(previous!=null) times.remove(previous);
+      times.add(minutes);
+    });
+  }
+
+  Widget timeSelector() {
+    final ordered=times.toList()..sort();
+    return Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+      const SectionTitle('Dose times','Select one or more times on each scheduled day'),
+      const SizedBox(height:8),
+      const Text('Choose times from your prescribed schedule. Presets are editable examples.',style:TextStyle(color:muted)),
+      const SizedBox(height:8),
+      Wrap(spacing:8,runSpacing:4,children:[
+        for(final entry in presets.entries)
+          FilterChip(
+            avatar:Icon(entry.key==480?Icons.wb_sunny_outlined:entry.key==780?Icons.light_mode_outlined:Icons.nightlight_round),
+            label:Text('${entry.value} • ${doseTimeLabel(context,entry.key)}'),
+            selected:times.contains(entry.key),
+            onSelected:(selected)=>toggleTime(entry.key,selected),
+          ),
+      ]),
+      const SizedBox(height:8),
+      OutlinedButton.icon(
+        onPressed:times.length>=maxTimes?null:()=>customTime(),
+        icon:const Icon(Icons.add_alarm),
+        label:const Text('Add custom time'),
+      ),
+      for(final minutes in ordered)
+        ListTile(
+          contentPadding:EdgeInsets.zero,
+          leading:const Icon(Icons.schedule,color:green),
+          title:Text(doseTimeLabel(context,minutes)),
+          subtitle:Text(presets[minutes]??'Custom time'),
+          trailing:Row(mainAxisSize:MainAxisSize.min,children:[
+            IconButton(tooltip:'Edit time',onPressed:()=>customTime(minutes),icon:const Icon(Icons.edit_outlined)),
+            IconButton(tooltip:'Remove time',onPressed:()=>toggleTime(minutes,false),icon:const Icon(Icons.close)),
+          ]),
+        ),
+      Text('${ordered.length} dose time(s) selected',style:const TextStyle(color:muted)),
+    ]);
+  }
   final form=GlobalKey<FormState>();
   @override void dispose(){for(final c in [condition,name,dose,stock,units,threshold]){c.dispose();}super.dispose();}
   String? requiredField(String? s)=>s==null||s.trim().isEmpty?'Required':null;
@@ -35,6 +105,8 @@ class _MedicineEditorState extends State<MedicineEditor>{
   }
   void save(){
     if(!form.currentState!.validate())return;
+    if(times.isEmpty){message(context,'Select at least one dose time.');return;}
+    final ordered=times.toList()..sort();
     if(frequency=='weekly'&&weekdays.isEmpty){message(context,'Choose at least one weekday.');return;}
     final today=dayKey(DateTime.now());
     final futureDates=dates.where((d)=>d.compareTo(today)>=0).toList()..sort();
@@ -42,7 +114,8 @@ class _MedicineEditorState extends State<MedicineEditor>{
     Navigator.pop(context,<String,dynamic>{
       'condition_name':condition.text.trim(),'name':name.text.trim(),'dose':dose.text.trim(),
       'frequency':frequency,'weekly_days':weekdays.toList()..sort(),'monthly_day':monthlyDay,
-      'custom_days':futureDates,'hour':time.hour,'minute':time.minute,
+      'custom_days':futureDates,'dose_times':ordered,
+      'hour':ordered.first~/60,'minute':ordered.first%60,
       'stock_quantity':stock.text.trim().isEmpty?null:int.parse(stock.text.trim()),
       'units_per_dose':int.parse(units.text.trim()),'low_stock_threshold':int.parse(threshold.text.trim()),
       'schedule_start':m['schedule_start']??today,
@@ -77,7 +150,7 @@ class _MedicineEditorState extends State<MedicineEditor>{
         Wrap(spacing:6,children:[for(final day in dates) Chip(label:Text(day),onDeleted:()=>setState(()=>dates.remove(day)))]),
       ],
       const SizedBox(height:12),
-      OutlinedButton.icon(onPressed:()async{final chosen=await showTimePicker(context:context,initialTime:time);if(chosen!=null&&mounted)setState(()=>time=chosen);},icon:const Icon(Icons.alarm),label:Text('Alarm time: ${time.format(context)}')),
+      timeSelector(),
       const SizedBox(height:20),
       const SectionTitle('Medicine stock','Track tablets or other countable units'),
       const SizedBox(height:12),

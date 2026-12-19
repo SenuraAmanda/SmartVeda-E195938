@@ -5,6 +5,26 @@ List<String> customDays(Map<String, dynamic> m) =>
     List<String>.from(m['custom_days'] as List? ?? []);
 List<int> weeklyDays(Map<String, dynamic> m) =>
     List<int>.from(m['weekly_days'] as List? ?? []);
+// Times are stored as minutes after midnight, independently of repeat dates.
+// Existing medicines fall back to their original hour/minute.
+List<int> doseTimes(Map<String,dynamic> m) {
+  final raw = m['dose_times'];
+  final times = <int>{};
+  if (raw is List) {
+    for (final value in raw) {
+      if (value is int && value >= 0 && value < 1440) times.add(value);
+    }
+  }
+  if (times.isEmpty && m['hour'] is int && m['minute'] is int) {
+    final value = (m['hour'] as int) * 60 + (m['minute'] as int);
+    if (value >= 0 && value < 1440) times.add(value);
+  }
+  return times.toList()..sort();
+}
+
+String doseTimeLabel(BuildContext context, int minuteOfDay) =>
+    TimeOfDay(hour: minuteOfDay ~/ 60, minute: minuteOfDay % 60).format(context);
+
 bool scheduledOn(Map<String, dynamic> m, DateTime date) {
   final start = m['schedule_start'] as String?;
   if (start != null && dayKey(date).compareTo(start) < 0) return false;
@@ -33,8 +53,10 @@ List<DateTime> nextAlarms(Map<String,dynamic> m, DateTime now) {
   final result = <DateTime>[];
   for (final date in dates) {
     if (!scheduledOn(m,date)) continue;
-    final when = DateTime(date.year,date.month,date.day,m['hour'] as int,m['minute'] as int);
-    if (when.isAfter(now)) result.add(when);
+    for (final minutes in doseTimes(m)) {
+      final when = DateTime(date.year,date.month,date.day,minutes ~/ 60,minutes % 60);
+      if (when.isAfter(now)) result.add(when);
+    }
   }
   result.sort();
   return result;
