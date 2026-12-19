@@ -91,6 +91,22 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     ringShowing=true;
     presentedAlarms.add(alarm.id);
     try {
+      if (row['kind'] == 'appointment') {
+        await showDialog<void>(
+          context: context, barrierDismissible: false,
+          builder: (dialogContext) => AlertDialog(
+            icon: const Icon(Icons.alarm, size: 48),
+            title: const Text('Doctor appointment'),
+            content: Text('Appointment: ${DateTime.parse(row['scheduled_at'] as String).toLocal()}'),
+            actions: [
+              FilledButton(onPressed: () => Navigator.pop(dialogContext),
+                child: const Text('Stop alarm')),
+            ],
+          ),
+        );
+        await Alarm.stop(alarm.id);
+        return;
+      }
       final choice=await showDialog<String>(context:context,barrierDismissible:false,
         builder:(c)=>PopScope(canPop:false,child:Dialog.fullscreen(
           child:Scaffold(body:SafeArea(child:Center(child:SingleChildScrollView(
@@ -99,13 +115,13 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
               const CircleAvatar(radius:58,backgroundColor:Color(0xFFD8EFE4),
                 child:Icon(Icons.alarm,size:60,color:green)),
               const SizedBox(height:24),
-              Text('Medicine alarm',style:TextStyle(fontSize:30,fontWeight:FontWeight.bold,color: Theme.of(context).colorScheme.onSurface)),
+              Text('Medicine alarm',style:TextStyle(fontSize:30,fontWeight:FontWeight.bold,color: Theme.of(c).colorScheme.onSurface)),
               const SizedBox(height:18),
               Text('${row['medicine_name']}',textAlign:TextAlign.center,
                 style:const TextStyle(fontSize:25,fontWeight:FontWeight.bold)),
-              Text('${row['dose']}',style:TextStyle(fontSize:18,color: Theme.of(context).colorScheme.onSurfaceVariant)),
-               Text('Scheduled: ${TimeOfDay.fromDateTime(DateTime.parse(row['scheduled_at'] as String).toLocal()).format(context)}',
-                 style:TextStyle(fontSize:16,color: Theme.of(context).colorScheme.onSurfaceVariant)),
+              Text('${row['dose']}',style:TextStyle(fontSize:18,color: Theme.of(c).colorScheme.onSurfaceVariant)),
+               Text('Scheduled: ${TimeOfDay.fromDateTime(DateTime.parse(row['scheduled_at'] as String).toLocal()).format(c)}',
+                 style:TextStyle(fontSize:16,color: Theme.of(c).colorScheme.onSurfaceVariant)),
               const SizedBox(height:18),
               const Text('Have you taken your prescribed dose?',textAlign:TextAlign.center),
               const SizedBox(height:24),
@@ -420,8 +436,8 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     gap(),
     FilledButton.icon(onPressed:saving?null:enableReminders,icon:const Icon(Icons.alarm),label:const Text('Enable / refresh alarms')),
     gap(),
-    OutlinedButton.icon(onPressed:openReport,icon:const Icon(Icons.bar_chart),label:const Text('Medicine report')),
-    OutlinedButton.icon(onPressed:openSharing,icon:const Icon(Icons.share),label:const Text('Share with doctor')),
+    OutlinedButton.icon(onPressed:openReport,icon:const Icon(Icons.bar_chart),label:const Text('My medicine report')),
+    OutlinedButton.icon(onPressed:openSharing,icon:const Icon(Icons.share),label:const Text('Optional: share with doctor')),
     gap(),
     Text('Daily alarms are scheduled 14 days ahead, weekly 35 days and monthly 93 days. Custom dates are scheduled individually. Open SmartVeda regularly to extend recurring alarms. Android permissions and battery settings affect delivery.',style:TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant,fontSize:12)),
   ]);
@@ -484,34 +500,280 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
 
 class AppointmentsPage extends StatefulWidget {
   final String uid;
-  const AppointmentsPage({super.key,required this.uid});
-  @override State<AppointmentsPage> createState()=>_AppointmentsPageState();
+  const AppointmentsPage({super.key, required this.uid});
+  @override
+  State<AppointmentsPage> createState() => _AppointmentsPageState();
 }
-class _AppointmentsPageState extends State<AppointmentsPage>{
-  final db=Supabase.instance.client;
-  List<RowData> rows=[];
-  bool busy=true;
+
+class _AppointmentsPageState extends State<AppointmentsPage> {
+  final db = Supabase.instance.client;
+  List<RowData> rows = [];
+  Set<int> scheduledIds = {};
+  bool busy = true;
   String? problem;
-  @override void initState(){super.initState();load();}
-  Future<void> load()async{
-    if(!mounted)return;setState(()=>busy=true);
-    try{final data=await db.from('appointments').select().eq('user_id',widget.uid).order('scheduled_at');if(mounted)setState((){rows=List<RowData>.from(data);problem=null;});}
-    catch(_){if(mounted)setState(()=>problem='Could not load appointments.');}
-    finally{if(mounted)setState(()=>busy=false);}
+  static const offsets = <int, String>{
+    0: 'At appointment time',
+    15: '15 minutes before',
+    30: '30 minutes before',
+    60: '1 hour before',
+    1440: '1 day before',
+  };
+
+  @override
+  void initState() {
+    super.initState();
+    load();
   }
-  Future<void> edit([RowData? row])async{
-    final n=TextEditingController(text:row?['title'] as String? ?? ''),notes=TextEditingController(text:row?['notes'] as String? ?? '');
-    final now=DateTime.now();DateTime date=row==null?now:DateTime.parse(row['scheduled_at'] as String).toLocal();TimeOfDay time=TimeOfDay.fromDateTime(date);
-    final data=await showDialog<RowData>(context:context,builder:(c)=>StatefulBuilder(builder:(c,refresh)=>AlertDialog(title:Text(row==null?'Add appointment':'Edit appointment'),content:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,children:[TextField(controller:n,maxLength:100,decoration:const InputDecoration(labelText:'Doctor / appointment')),const SizedBox(height:12),TextField(controller:notes,maxLength:500,maxLines:3,decoration:const InputDecoration(labelText:'Notes')),TextButton.icon(onPressed:()async{final first=DateTime(now.year-1);final last=DateTime(now.year+10);final selected=await showDatePicker(context:c,initialDate:date.isBefore(first)||date.isAfter(last)?now:date,firstDate:first,lastDate:last);if(selected!=null)refresh(()=>date=selected);},icon:const Icon(Icons.calendar_month),label:Text(dayKey(date))),TextButton.icon(onPressed:()async{final selected=await showTimePicker(context:c,initialTime:time);if(selected!=null)refresh(()=>time=selected);},icon:const Icon(Icons.schedule),label:Text(time.format(c)))])),actions:[TextButton(onPressed:()=>Navigator.pop(c),child:const Text('Cancel')),FilledButton(onPressed:(){if(n.text.trim().isEmpty){message(c,'Enter appointment name.');return;}final scheduled=DateTime(date.year,date.month,date.day,time.hour,time.minute);Navigator.pop(c,{'title':n.text.trim(),'notes':notes.text.trim(),'scheduled_at':scheduled.toUtc().toIso8601String()});},child:const Text('Save'))])));
-    n.dispose();notes.dispose();if(data==null||!mounted)return;
-    setState(()=>busy=true);
-    try{if(row==null){await db.from('appointments').insert({...data,'user_id':widget.uid});}else{await db.from('appointments').update(data).eq('user_id',widget.uid).eq('id',row['id']);}await load();}
-    catch(_){if(mounted){message(context,'Unable to save appointment.');setState(()=>busy=false);}}
+
+  Future<void> load() async {
+    if (!mounted) return;
+    setState(() => busy = true);
+    try {
+      final data = await db.from('appointments').select()
+          .eq('user_id', widget.uid).order('scheduled_at');
+      final ids = <int>{};
+      try {
+        await Reminders.init();
+        for (final alarm in await Alarm.getAlarms()) {
+          final payload = Reminders.payload(alarm);
+          if (payload?['kind'] == 'appointment' &&
+              payload?['user_id'] == widget.uid) {
+            ids.add(alarm.id);
+          }
+        }
+      } catch (e) {
+        debugPrint('Appointment alarm lookup failed: $e');
+      }
+      if (mounted) setState(() {
+        rows = List<RowData>.from(data);
+        scheduledIds = ids;
+        problem = null;
+      });
+    } catch (e) {
+      debugPrint('Appointment load: $e');
+      if (mounted) setState(() => problem = 'Could not load appointments.');
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
   }
-  Future<void> remove(RowData row)async{
-    final ok=await showDialog<bool>(context:context,builder:(c)=>AlertDialog(title:const Text('Delete appointment?'),actions:[TextButton(onPressed:()=>Navigator.pop(c,false),child:const Text('Cancel')),FilledButton(onPressed:()=>Navigator.pop(c,true),child:const Text('Delete'))]));
-    if(ok!=true||!mounted)return;setState(()=>busy=true);
-    try{await db.from('appointments').delete().eq('user_id',widget.uid).eq('id',row['id']);await load();}catch(_){if(mounted){message(context,'Could not delete appointment.');setState(()=>busy=false);}}
+
+  Future<void> edit([RowData? row]) async {
+    final data = await Navigator.push<RowData>(
+      context, MaterialPageRoute(builder: (_) => _AppointmentEditor(row: row)),
+    );
+    if (data == null || !mounted) return;
+    setState(() => busy = true);
+    try {
+      final RowData saved;
+      if (row == null) {
+        saved = await db.from('appointments')
+            .insert({...data, 'user_id': widget.uid}).select().single();
+      } else {
+        saved = await db.from('appointments').update(data)
+            .eq('user_id', widget.uid).eq('id', row['id']).select().single();
+      }
+      try {
+        // Remove the old alarm when the appointment time changes.
+        await Reminders.cancelAppointment(saved['id'] as int);
+        final ok = await Reminders.scheduleAppointment(saved);
+        if (mounted) {
+          message(context, ok ? 'Appointment saved. Alarm scheduled.'
+              : 'Appointment saved, but alarm not scheduled. Check time and permissions.');
+        }
+      } catch (e) {
+        debugPrint('Appointment scheduling: $e');
+        if (mounted) message(context, 'Appointment saved. Alarm setup failed. Tap Enable alarm to retry.');
+      }
+      await load();
+    } catch (e) {
+      debugPrint('Appointment save: $e');
+      if (mounted) message(context, 'Unable to save appointment. Check database setup.');
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
   }
-  @override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:const Text('Appointments')),floatingActionButton:FloatingActionButton(onPressed:busy?null:()=>edit(),child:const Icon(Icons.add)),body:RefreshIndicator(onRefresh:load,child:ListView(physics:const AlwaysScrollableScrollPhysics(),padding:const EdgeInsets.all(20),children:[const SectionTitle('Doctor visits','Keep your upcoming and past appointments'),const SizedBox(height:16),if(busy)const LinearProgressIndicator(),if(problem!=null)Text(problem!),if(rows.isEmpty&&!busy)const EmptyPanel(Icons.calendar_month,'No appointments recorded.'),for(final row in rows)Padding(padding:const EdgeInsets.only(bottom:12),child:Panel(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(row['title'] as String,style:const TextStyle(fontSize:18,fontWeight:FontWeight.bold)),Text('${dayKey(DateTime.parse(row['scheduled_at'] as String).toLocal())} • ${TimeOfDay.fromDateTime(DateTime.parse(row['scheduled_at'] as String).toLocal()).format(context)}',style:TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),Text(row['notes'] as String),Row(mainAxisAlignment:MainAxisAlignment.end,children:[IconButton(onPressed:busy?null:()=>edit(row),icon:const Icon(Icons.edit_outlined)),IconButton(onPressed:busy?null:()=>remove(row),icon:const Icon(Icons.delete_outline))])]))),const SizedBox(height:60)])));
+
+  Future<void> enableAlarm(RowData row) async {
+    if (busy) return;
+    setState(() => busy = true);
+    try {
+      final ok = await Reminders.scheduleAppointment(row);
+      if (mounted) message(context, ok ? 'Appointment alarm scheduled.'
+          : 'Alarm not scheduled. Check permissions and reminder time.');
+      await load();
+    } catch (e) {
+      debugPrint('Appointment alarm: $e');
+      if (mounted) message(context, 'Unable to schedule alarm.');
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+  }
+
+  Future<void> remove(RowData row) async {
+    final ok = await showDialog<bool>(context: context, builder: (c) => AlertDialog(
+      title: const Text('Delete appointment?'),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancel')),
+        FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Delete')),
+      ],
+    ));
+    if (ok != true || !mounted) return;
+    setState(() => busy = true);
+    try {
+      await Reminders.cancelAppointment(row['id'] as int);
+      await db.from('appointments').delete()
+          .eq('user_id', widget.uid).eq('id', row['id']);
+      await load();
+      if (mounted) message(context, 'Appointment and alarm removed.');
+    } catch (e) {
+      debugPrint('Appointment deletion: $e');
+      if (mounted) message(context, 'Could not finish deleting. Refresh and check alarm status.');
+      await load();
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+  }
+
+  Widget appointmentCard(RowData row) {
+    final when = DateTime.parse(row['scheduled_at'] as String).toLocal();
+    final reminder = Reminders.appointmentReminderTime(row);
+    final id = Reminders.appointmentId(row['id'] as int);
+    final armed = scheduledIds.contains(id);
+    final future = reminder.isAfter(DateTime.now());
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Panel(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(row['title'] as String, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+        Text('${dayKey(when)} • ${TimeOfDay.fromDateTime(when).format(context)}'),
+        if ((row['notes'] as String).isNotEmpty) Text(row['notes'] as String),
+        const Divider(),
+        Text('Reminder: ${offsets[row['reminder_minutes'] ?? 0] ?? 'At appointment time'}'),
+        Text('${dayKey(reminder)} • ${TimeOfDay.fromDateTime(reminder).format(context)}'),
+        Text(armed ? 'Alarm registered on this phone'
+            : future ? 'Alarm not scheduled on this phone' : 'Reminder time passed',
+          style: TextStyle(color: armed ? Theme.of(context).colorScheme.primary
+              : Theme.of(context).colorScheme.onSurfaceVariant)),
+        Wrap(spacing: 8, children: [
+          if (future && !armed) TextButton.icon(onPressed: busy ? null : () => enableAlarm(row),
+            icon: const Icon(Icons.alarm_add), label: const Text('Enable alarm')),
+          TextButton.icon(onPressed: busy ? null : () => edit(row),
+            icon: const Icon(Icons.edit_outlined), label: const Text('Edit')),
+          TextButton.icon(onPressed: busy ? null : () => remove(row),
+            icon: const Icon(Icons.delete_outline), label: const Text('Delete')),
+        ]),
+      ])),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: const Text('Doctor appointments')),
+    floatingActionButton: FloatingActionButton(
+      onPressed: busy ? null : () => edit(), child: const Icon(Icons.add)),
+    body: RefreshIndicator(onRefresh: load, child: ListView(
+      physics: const AlwaysScrollableScrollPhysics(),
+      padding: const EdgeInsets.all(20),
+      children: [
+        const SectionTitle('Doctor visits', 'Appointment alarms and visit history'),
+        const SizedBox(height: 16),
+        if (busy) const LinearProgressIndicator(),
+        if (problem != null) Text(problem!),
+        if (rows.isEmpty && !busy) const EmptyPanel(Icons.calendar_month, 'No appointments recorded.'),
+        for (final row in rows) appointmentCard(row),
+        const SizedBox(height: 60),
+      ],
+    )),
+  );
+}
+
+class _AppointmentEditor extends StatefulWidget {
+  final RowData? row;
+  const _AppointmentEditor({this.row});
+  @override
+  State<_AppointmentEditor> createState() => _AppointmentEditorState();
+}
+
+class _AppointmentEditorState extends State<_AppointmentEditor> {
+  late final TextEditingController title;
+  late final TextEditingController notes;
+  late DateTime date;
+  late TimeOfDay time;
+  late int offset;
+
+  @override
+  void initState() {
+    super.initState();
+    title = TextEditingController(text: widget.row?['title'] as String? ?? '');
+    notes = TextEditingController(text: widget.row?['notes'] as String? ?? '');
+    date = widget.row == null ? DateTime.now().add(const Duration(minutes: 5))
+        : DateTime.parse(widget.row!['scheduled_at'] as String).toLocal();
+    time = TimeOfDay.fromDateTime(date);
+    offset = widget.row?['reminder_minutes'] as int? ?? 0;
+    if (!_AppointmentsPageState.offsets.containsKey(offset)) offset = 0;
+  }
+
+  @override
+  void dispose() {
+    title.dispose();
+    notes.dispose();
+    super.dispose();
+  }
+
+  Future<void> pickDate() async {
+    final now = DateTime.now();
+    final first = DateTime(now.year - 1);
+    final last = DateTime(now.year + 10);
+    final selected = await showDatePicker(context: context,
+      initialDate: date.isBefore(first) || date.isAfter(last) ? now : date,
+      firstDate: first, lastDate: last);
+    if (selected != null && mounted) setState(() => date = selected);
+  }
+
+  Future<void> pickTime() async {
+    final selected = await showTimePicker(context: context, initialTime: time);
+    if (selected != null && mounted) setState(() => time = selected);
+  }
+
+  void save() {
+    if (title.text.trim().isEmpty) {
+      message(context, 'Enter doctor or appointment name.');
+      return;
+    }
+    final scheduled = DateTime(date.year, date.month, date.day, time.hour, time.minute);
+    if (!scheduled.subtract(Duration(minutes: offset)).isAfter(DateTime.now())) {
+      message(context, 'Choose a future reminder time.');
+      return;
+    }
+    Navigator.pop(context, <String, dynamic>{
+      'title': title.text.trim(), 'notes': notes.text.trim(),
+      'scheduled_at': scheduled.toUtc().toIso8601String(),
+      'reminder_minutes': offset,
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: Text(widget.row == null ? 'Add appointment' : 'Edit appointment')),
+    body: ListView(padding: const EdgeInsets.all(20), children: [
+      TextField(controller: title, maxLength: 100,
+        decoration: const InputDecoration(labelText: 'Doctor / appointment name')),
+      const SizedBox(height: 12),
+      TextField(controller: notes, maxLength: 500, maxLines: 3,
+        decoration: const InputDecoration(labelText: 'Notes')),
+      ListTile(leading: const Icon(Icons.calendar_month), title: Text(dayKey(date)), onTap: pickDate),
+      ListTile(leading: const Icon(Icons.schedule), title: Text(time.format(context)), onTap: pickTime),
+      const SizedBox(height: 12),
+      DropdownButtonFormField<int>(
+        initialValue: offset,
+        decoration: const InputDecoration(labelText: 'Remind me before'),
+        items: _AppointmentsPageState.offsets.entries.map((entry) =>
+          DropdownMenuItem(value: entry.key, child: Text(entry.value))).toList(),
+        onChanged: (value) { if (value != null) setState(() => offset = value); },
+      ),
+      const SizedBox(height: 16),
+      const Text('Alarm sound and vibration will be used if phone permissions allow.'),
+      const SizedBox(height: 16),
+      FilledButton.icon(onPressed: save, icon: const Icon(Icons.alarm), label: const Text('Save appointment & alarm')),
+    ]),
+  );
 }

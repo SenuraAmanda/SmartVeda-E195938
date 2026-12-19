@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'medicine_report.dart';
 import 'ui.dart';
@@ -47,15 +46,7 @@ class _DoctorDashboardState extends State<DoctorDashboard> {
     body: ListView(padding: const EdgeInsets.all(20), children: [
       const SectionTitle('My patients', 'Read-only medicine adherence reports'),
       const SizedBox(height: 16),
-      Panel(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        const Text('Your doctor account ID', style: TextStyle(fontWeight: FontWeight.bold)),
-        const SizedBox(height: 8), SelectableText(widget.userId),
-        TextButton.icon(onPressed: () async {
-          await Clipboard.setData(ClipboardData(text: widget.userId));
-          if (context.mounted) message(context, 'Doctor ID copied');
-        }, icon: const Icon(Icons.copy), label: const Text('Copy ID')),
-        Text('Share this ID with your patient. They must explicitly grant report access.', style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
-      ])),
+      const Text('Patients can share their reports using your registered doctor email.'),
       const SizedBox(height: 16),
       if (busy) const LinearProgressIndicator(),
       if (error != null) Text(error!, style: const TextStyle(color: Colors.red)),
@@ -88,18 +79,20 @@ class _ShareWithDoctorState extends State<ShareWithDoctor> {
 
   Future<void> load() async {
     try {
-      final data = await db.from('doctor_patients').select('doctor_id').eq('patient_id',widget.patientId);
+      final data = await db.rpc('my_shared_doctors');
       if (mounted) setState(() => doctors = List<Map<String,dynamic>>.from(data));
     } catch (_) { if (mounted) message(context,'Unable to load sharing settings.'); }
   }
 
   Future<void> share() async {
-    final id = controller.text.trim();
-    if (!RegExp(r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$').hasMatch(id)
-        || id == widget.patientId) { message(context,'Enter your doctor account UUID.'); return; }
+    final email = controller.text.trim();
+    if (!RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$').hasMatch(email)) {
+      message(context, 'Enter your doctor’s registered email.');
+      return;
+    }
     final accepted = await showDialog<bool>(context:context,builder:(c)=>AlertDialog(
       title: const Text('Share medicine history?'),
-      content: const Text('This approved doctor will be able to read your name and medicine history, including previous doses. You can revoke access later. Confirm the ID with your doctor first.'),
+      content: const Text('This approved doctor will be able to read your name and medicine history, including previous doses. You can revoke access later. Confirm the email with your doctor first.'),
       actions: [
         TextButton(onPressed:()=>Navigator.pop(c,false), child:const Text('Cancel')),
         FilledButton(onPressed:()=>Navigator.pop(c,true), child:const Text('Share')),
@@ -107,11 +100,16 @@ class _ShareWithDoctorState extends State<ShareWithDoctor> {
     if (accepted != true || !mounted) return;
     setState(() => busy = true);
     try {
-      await db.from('doctor_patients').insert({'doctor_id':id,'patient_id':widget.patientId});
+      final granted = await db.rpc('share_report_with_doctor_email',
+          params: {'doctor_email': email});
+      if (granted != true) {
+        if (mounted) message(context, 'Could not share. Check the approved doctor email.');
+        return;
+      }
       if (mounted) { controller.clear(); message(context,'Report access granted.'); }
       await load();
     } catch (_) {
-      if (mounted) message(context,'Cannot share: ID must belong to an approved doctor and not already be linked.');
+      if (mounted) message(context,'Cannot share. Check the doctor email, database setup and connection.');
     } finally { if (mounted) setState(()=>busy=false); }
   }
 
@@ -130,12 +128,12 @@ class _ShareWithDoctorState extends State<ShareWithDoctor> {
     body: ListView(padding:const EdgeInsets.all(20),children:[
       const SectionTitle('Report sharing','Only doctors you approve can read your medicine history.'),
       const SizedBox(height:16),
-      TextField(controller:controller,enabled:!busy,decoration:const InputDecoration(labelText:'Doctor account ID')),
+      TextField(controller:controller,enabled:!busy,keyboardType:TextInputType.emailAddress,decoration:const InputDecoration(labelText:'Doctor email address')),
       const SizedBox(height:12),
       FilledButton(onPressed:busy?null:share,child:const Text('Grant report access')),
       const SizedBox(height:20),
       for(final d in doctors) Card(child:ListTile(
-        title:Text(d['doctor_id'] as String),
+        title:Text(d['doctor_email'] as String? ?? 'Approved doctor'),
         trailing:TextButton(onPressed:busy?null:()=>revoke(d['doctor_id'] as String),child:const Text('Revoke')),
       )),
     ]),

@@ -10,11 +10,20 @@ typedef Dose = Map<String, dynamic>;
 
 class Reminders {
   static bool ready = false;
+  static Future<void>? _initializing;
   static Future<void> init() async {
-    if (!ready) {
-      await Alarm.init();
-      ready = true;
+    if (ready) return;
+    final pending = _initializing ??= _initAlarm();
+    try {
+      await pending;
+    } finally {
+      if (identical(_initializing, pending)) _initializing = null;
     }
+  }
+
+  static Future<void> _initAlarm() async {
+    await Alarm.init();
+    ready = true;
   }
 
   static Future<bool> permission() async {
@@ -49,10 +58,66 @@ class Reminders {
     }
   }
 
+
+  // Appointment IDs use a separate range from medicine dose IDs.
+  static int appointmentId(int id) {
+    if (id < 1 || id >= 1000000000) {
+      throw StateError('Appointment ID is outside the supported range.');
+    }
+    return 1000000000 + id;
+  }
+
+  static Future<void> cancelAppointment(int id) async {
+    await init();
+    final alarmId = appointmentId(id);
+    if ((await Alarm.getAlarms()).any((a) => a.id == alarmId)) {
+      await Alarm.stop(alarmId);
+    }
+  }
+
+  static DateTime appointmentReminderTime(Dose row) {
+    return DateTime.parse(row['scheduled_at'] as String).toLocal()
+        .subtract(Duration(minutes: (row['reminder_minutes'] as int?) ?? 0));
+  }
+
+  static Future<bool> scheduleAppointment(Dose row) async {
+    await init();
+    final when = appointmentReminderTime(row);
+    if (!when.isAfter(DateTime.now())) return false;
+    if (!await allowed() && !await permission()) return false;
+    final id = appointmentId(row['id'] as int);
+    return Alarm.set(alarmSettings: AlarmSettings(
+      id: id,
+      dateTime: when,
+      assetAudioPath: null,
+      loopAudio: true,
+      vibrate: true,
+      androidFullScreenIntent: true,
+      androidStopAlarmOnTermination: false,
+      allowSameSecondScheduling: true,
+      allowAlarmOverlap: false,
+      androidAlarmClock: true,
+      volumeSettings: VolumeSettings.fixed(),
+      notificationSettings: const NotificationSettings(
+        title: 'SmartVeda appointment alarm',
+        body: 'Open SmartVeda for your appointment.',
+        stopButton: 'Stop alarm',
+        androidStopAlarmOnDismiss: false,
+      ),
+      payload: jsonEncode({
+        'kind': 'appointment',
+        'user_id': row['user_id'],
+        'scheduled_at': row['scheduled_at'],
+      }),
+    ));
+  }
+
   static Future<void> ringAt(Dose row, DateTime when) async {
     await init();
+    final id = row['id'] as int;
+    if (id < 1 || id >= 1000000000) throw StateError('Medicine alarm ID outside supported range.');
     final ok = await Alarm.set(alarmSettings: AlarmSettings(
-      id: row['id'] as int,
+      id: id,
       dateTime: when,
       assetAudioPath: null, // Android default alarm sound.
       loopAudio: true,
