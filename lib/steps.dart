@@ -1,55 +1,90 @@
-import 'dart:async';
 import 'package:flutter/foundation.dart';
-import 'package:pedometer/pedometer.dart';
+import 'package:health/health.dart';
 import 'package:permission_handler/permission_handler.dart';
-import 'package:shared_preferences/shared_preferences.dart';
-import 'ui.dart';
 
-// Counts changes reported by the hardware sensor after tracking starts.
-// It cannot reconstruct the steps before SmartVeda was first connected.
 class StepTracker extends ChangeNotifier {
   final String userId;
   StepTracker(this.userId);
+
+  final Health health = Health();
+  final types = [HealthDataType.STEPS];
+  final permissions = [HealthDataAccess.READ];
+
   int? count;
-  String status='Connect your phone step sensor';
-  bool connecting=false, disposed=false;
-  StreamSubscription<StepCount>? sub;
-  SharedPreferences? prefs;
-  String? date;
-  int? lastRaw;
-  int total=0;
-  String key(String suffix)=>'smartveda.$userId.$suffix';
-  void notify(){if(!disposed)notifyListeners();}
-  Future<void> connect() async {
-    if(connecting||sub!=null||disposed)return;
-    connecting=true;notify();
-    try{
-      if (!(await Permission.activityRecognition.request()).isGranted){status='Physical activity permission denied';return;}
-      if(disposed)return;
-      prefs=await SharedPreferences.getInstance();
-      final today=dayKey(DateTime.now());
-      date=prefs!.getString(key('date'));
-      lastRaw=prefs!.getInt(key('raw'));
-      total=prefs!.getInt(key('total'))??0;
-      if(date==today)count=total;
-      status='Waiting for sensor data…';
-      if(disposed)return;
-      sub=Pedometer.stepCountStream.listen(onStep,onError:(Object e){status='Step sensor unavailable. Try a physical phone.';sub?.cancel();sub=null;notify();});
-    }catch(_){status='Unable to connect step sensor';}
-    finally{connecting=false;notify();}
+  DateTime? recordedDate;
+  bool connecting = false;
+  bool connected = false;
+  bool disposed = false;
+  String status = 'Synchronising phone steps...';
+
+  void notify() {
+    if (!disposed) notifyListeners();
   }
-  void onStep(StepCount event){
-    if(disposed)return;
-    final today=dayKey(DateTime.now());
-    final raw=event.steps;
-    if(date!=today){date=today;total=0;lastRaw=raw;}
-    else if(lastRaw!=null && raw>=lastRaw!){total+=raw-lastRaw!;}
-    // A lower raw reading indicates a sensor reset or reboot. Re-baseline.
-    lastRaw=raw;count=total;status='Phone sensor connected';
-    final store=prefs;
-    if(store!=null){unawaited(store.setString(key('date'),today));unawaited(store.setInt(key('raw'),raw));unawaited(store.setInt(key('total'),total));}
+
+  int? get todayCount {
+    final now = DateTime.now();
+    final day = recordedDate;
+    if (day == null || day.year != now.year ||
+        day.month != now.month || day.day != now.day) return null;
+    return count;
+  }
+
+  Future<void> connect({bool requestPermission = false}) async {
+    if (connecting || disposed) return;
+    connecting = true;
     notify();
+    try {
+      await health.configure();
+      if (disposed) return;
+      if (requestPermission) {
+        await Permission.activityRecognition.request();
+      }
+      if (disposed) return;
+      bool allowed = await health.hasPermissions(
+        types, permissions: permissions,
+      ) ?? false;
+      if (!allowed && requestPermission && !disposed) {
+        allowed = await health.requestAuthorization(
+          types, permissions: permissions,
+        );
+      }
+      if (disposed) return;
+      connected = allowed;
+      if (!allowed) {
+        count = null;
+        recordedDate = null;
+        status = 'Allow Health Connect to read steps';
+        return;
+      }
+      final now = DateTime.now();
+      final midnight = DateTime(now.year, now.month, now.day);
+      final steps = await health.getTotalStepsInInterval(midnight, now);
+      if (disposed) return;
+      if (steps != null) {
+        count = steps;
+        recordedDate = now;
+        status = 'Health Connect steps synchronised';
+      } else {
+        status = todayCount == null
+            ? 'No step total available yet'
+            : 'Last synced steps — refresh pending';
+      }
+    } catch (e) {
+      if (disposed) return;
+      status = 'Health Connect unavailable — check access and updates';
+      if (todayCount != null) {
+        status = 'Last synced steps — unable to refresh';
+      }
+      debugPrint('Health Connect error: $e');
+    } finally {
+      connecting = false;
+      notify();
+    }
   }
-  int? get todayCount=>date==dayKey(DateTime.now())?count:null;
-  @override void dispose(){disposed=true;sub?.cancel();super.dispose();}
+
+  @override
+  void dispose() {
+    disposed = true;
+    super.dispose();
+  }
 }

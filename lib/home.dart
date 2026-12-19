@@ -32,6 +32,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   String? error;
   List<RowData> medicines=[], logs=[], vitals=[], stepHistory=[];
   Timer? clock;
+  bool foreground = true;
   RowData healthProfile = {};
   double waterTodayMl = 0;
   String day=dayKey(DateTime.now());
@@ -41,7 +42,20 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     name=(widget.user.userMetadata?['full_name'] as String?)??'Member';
     tracker=StepTracker(uid)..addListener(onSteps);
     WidgetsBinding.instance.addObserver(this);
-    clock=Timer.periodic(const Duration(seconds:30),(_){if(!mounted)return;final today=dayKey(DateTime.now());if(day!=today){day=today;load();}else{setState((){});}});
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && foreground && !doctor) unawaited(tracker.connect());
+    });
+    clock = Timer.periodic(const Duration(seconds:30), (_) {
+      if (!mounted || !foreground) return;
+      if (!doctor) unawaited(tracker.connect());
+      final today = dayKey(DateTime.now());
+      if (day != today) {
+        day = today;
+        unawaited(load());
+      } else {
+        setState(() {});
+      }
+    });
     load();
     startAlarmListener();
   }
@@ -127,13 +141,24 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   }
 
   void onSteps(){if(mounted)setState((){});}
-  @override void didChangeAppLifecycleState(AppLifecycleState state){if(state==AppLifecycleState.resumed&&mounted){setState((){});unawaited(checkRinging());unawaited(load());}}
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    foreground = state == AppLifecycleState.resumed;
+    if (foreground && mounted) {
+      if (!doctor) unawaited(tracker.connect());
+      setState(() {});
+      unawaited(checkRinging());
+      unawaited(load());
+    }
+  }
   @override void dispose(){clock?.cancel();alarmSubscription?.cancel();WidgetsBinding.instance.removeObserver(this);tracker.removeListener(onSteps);tracker.dispose();super.dispose();}
   Future<void> load() async {
     if(!mounted)return;
     setState((){loading=true;error=null;});
+    String stage = "dose sync";
     try{
       pendingSync=await Reminders.flush(uid);
+      stage = "approved_doctors";
       final role=await db.from('approved_doctors').select('user_id').eq('user_id',uid).maybeSingle();
       if (!mounted) return;
       if (role!=null) {
@@ -141,24 +166,39 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         return;
       }
       if (doctor) setState(()=>doctor=false);
+      stage = "profiles";
       final profile=await db.from('profiles').select().eq('user_id',uid).maybeSingle();
       if(profile==null){await db.from('profiles').insert({'user_id':uid,'full_name':name,'step_goal':goal});}
+      stage = "profile_health";
       final personal=await db.from('profile_health').select().eq('user_id',uid).maybeSingle();
       final now=DateTime.now();
       final midnight=DateTime(now.year,now.month,now.day);
+      stage = "vitals / water intake";
       final water=await db.from('vitals').select('value').eq('user_id',uid).eq('kind','Water intake')
         .gte('created_at',midnight.toUtc().toIso8601String())
         .lt('created_at',DateTime(now.year,now.month,now.day+1).toUtc().toIso8601String());
       double totalWater=0;
       for(final row in water){final v=double.tryParse(row['value'].toString());if(v!=null&&v.isFinite&&v>0)totalWater+=v*1000;}
+      stage = "medicines";
       final m=await db.from('medicines').select().eq('user_id',uid).order('hour').order('minute');
+      stage = "medicine_doses";
       final l=await db.from('medicine_doses').select().eq('user_id',uid).eq('day',dayKey(DateTime.now()));
+      stage = "vitals";
       final v=await db.from('vitals').select().eq('user_id',uid).order('created_at',ascending:false).limit(100);
+      stage = "daily_steps";
       final s=await db.from('daily_steps').select().eq('user_id',uid).order('day',ascending:false).limit(30);
       if(!mounted)return;
       setState((){if(profile!=null){name=profile['full_name'] as String;goal=profile['step_goal'] as int;}healthProfile=personal??{};waterTodayMl=totalWater;medicines=List<RowData>.from(m);logs=List<RowData>.from(l);vitals=List<RowData>.from(v);stepHistory=List<RowData>.from(s);});
       if (mounted && await Reminders.enabled(uid) && !refreshingAlarms && !saving) { unawaited(refreshAlarms().then<void>((_) {})); }
-    }catch(_){if(mounted)setState(()=>error='Unable to load your records. Check the database setup and connection.');}
+    } on PostgrestException catch (e) {
+      debugPrint('Database error [$stage]: ${e.code} ${e.message}');
+      if (mounted) setState(() => error =
+          'Unable to load $stage. Database code: ${e.code ?? "unknown"}. Check setup and pull down to retry.');
+    } catch (e) {
+      debugPrint('Load error [$stage]: ${e.runtimeType}: $e');
+      if (mounted) setState(() => error =
+          'Unable to load $stage. Check the connection and pull down to retry.');
+    }
     finally{if(mounted)setState(()=>loading=false);}
   }
   Future<void> action(Future<void> Function() work,{String success='Saved'}) async {
@@ -228,7 +268,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     onRefresh: load, loading: loading, error: error,
   );
   Widget metric(String kind,IconData icon,Color c)=>Panel(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[CircleAvatar(backgroundColor:c.withAlpha(25),child:Icon(icon,color:c)),gap(12),Text(kind,style:const TextStyle(color:muted,fontSize:12)),Text(latest(kind),style:const TextStyle(color:ink,fontSize:18,fontWeight:FontWeight.bold))]));
-  Widget stepCard(){final count=tracker.todayCount;final progress=((count??0)/goal).clamp(0.0,1.0).toDouble();return Container(padding:const EdgeInsets.all(22),decoration:BoxDecoration(gradient:const LinearGradient(colors:[Color(0xFF0E5644),Color(0xFF1D9272)]),borderRadius:BorderRadius.circular(26)),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[const Text('DAILY ACTIVITY',style:TextStyle(color:Colors.white70,fontWeight:FontWeight.w600,letterSpacing:1.4)),gap(),Row(children:[Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(count?.toString()??'--',style:const TextStyle(color:Colors.white,fontSize:46,fontWeight:FontWeight.bold)),const Text('Steps today',style:TextStyle(color:Colors.white)),Text('Goal: $goal steps',style:const TextStyle(color:Colors.white70))])),SizedBox(width:90,height:90,child:Stack(alignment:Alignment.center,children:[SizedBox.expand(child:CircularProgressIndicator(value:progress,strokeWidth:9,color:const Color(0xFFB6F2DA),backgroundColor:Colors.white24)),Text('${(progress*100).round()}%',style:const TextStyle(color:Colors.white,fontSize:19,fontWeight:FontWeight.bold))]))]),gap(),Text(tracker.status,style:const TextStyle(color:Colors.white70)),if(tracker.sub==null)...[gap(8),FilledButton.tonal(onPressed:tracker.connecting?null:tracker.connect,child:const Text('Connect step sensor'))]]));}
+  Widget stepCard(){final count=tracker.todayCount;final progress=((count??0)/goal).clamp(0.0,1.0).toDouble();return Container(padding:const EdgeInsets.all(22),decoration:BoxDecoration(gradient:const LinearGradient(colors:[Color(0xFF0E5644),Color(0xFF1D9272)]),borderRadius:BorderRadius.circular(26)),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[const Text('DAILY ACTIVITY',style:TextStyle(color:Colors.white70,fontWeight:FontWeight.w600,letterSpacing:1.4)),gap(),Row(children:[Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(count?.toString()??'--',style:const TextStyle(color:Colors.white,fontSize:46,fontWeight:FontWeight.bold)),const Text('Steps today',style:TextStyle(color:Colors.white)),Text('Goal: $goal steps',style:const TextStyle(color:Colors.white70))])),SizedBox(width:90,height:90,child:Stack(alignment:Alignment.center,children:[SizedBox.expand(child:CircularProgressIndicator(value:progress,strokeWidth:9,color:const Color(0xFFB6F2DA),backgroundColor:Colors.white24)),Text('${(progress*100).round()}%',style:const TextStyle(color:Colors.white,fontSize:19,fontWeight:FontWeight.bold))]))]),gap(),Text(tracker.status,style:const TextStyle(color:Colors.white70)),if(!tracker.connected&&!tracker.connecting)...[gap(8),FilledButton.tonal(onPressed:()=>tracker.connect(requestPermission:true),child:const Text('Allow Health Connect'))]]));}
   bool lowStock(RowData m) {
     final stock=m['stock_quantity'] as int?;
     return stock!=null && stock<=(m['low_stock_threshold'] as int? ?? 5);
@@ -425,7 +465,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       await db.from('daily_steps').upsert({'user_id':uid,'day':today,'steps':steps},onConflict:'user_id,day');
     },success:'Today’s steps saved');
   }
-  Widget activityPage()=>page([const SectionTitle('Activity','Track your steps and daily goal'),gap(),stepCard(),gap(),wellness(),gap(),FilledButton.icon(onPressed:saving||tracker.todayCount==null?null:saveSteps,icon:const Icon(Icons.cloud_upload_outlined),label:const Text('Save today’s steps')),gap(),const Text('Tracking begins when you connect the sensor. Earlier steps are not reconstructed. Save before midnight to keep a daily history.',style:TextStyle(color:muted)),gap(22),const SectionTitle('Step history','Recently saved daily totals'),gap(),if(stepHistory.isEmpty)const EmptyPanel(Icons.bar_chart,'No saved activity yet.'),for(final s in stepHistory)Padding(padding:const EdgeInsets.only(bottom:8),child:Panel(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Row(children:[Text(s['day'] as String),const Spacer(),Text('${s['steps']} steps',style:const TextStyle(fontWeight:FontWeight.bold))]),gap(8),LinearProgressIndicator(value:((s['steps'] as int)/goal).clamp(0.0,1.0).toDouble())])))]);
+  Widget activityPage()=>page([const SectionTitle('Activity','Track your steps and daily goal'),gap(),stepCard(),gap(),wellness(),gap(),FilledButton.icon(onPressed:saving||tracker.todayCount==null?null:saveSteps,icon:const Icon(Icons.cloud_upload_outlined),label:const Text('Save today’s steps')),gap(),const Text('Today’s steps are read automatically from Health Connect when the app is open. Only steps recorded in Health Connect are available. Save before midnight to keep a daily history.',style:TextStyle(color:muted)),gap(22),const SectionTitle('Step history','Recently saved daily totals'),gap(),if(stepHistory.isEmpty)const EmptyPanel(Icons.bar_chart,'No saved activity yet.'),for(final s in stepHistory)Padding(padding:const EdgeInsets.only(bottom:8),child:Panel(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Row(children:[Text(s['day'] as String),const Spacer(),Text('${s['steps']} steps',style:const TextStyle(fontWeight:FontWeight.bold))]),gap(8),LinearProgressIndicator(value:((s['steps'] as int)/goal).clamp(0.0,1.0).toDouble())])))]);
   Widget healthPage()=>page([heading('Personal health','Record your own measurements',button:IconButton.filled(onPressed:saving?null:addVital,icon:const Icon(Icons.add))),gap(),Row(children:[Expanded(child:metric('Heart rate',Icons.favorite_outline,Colors.pink)),const SizedBox(width:12),Expanded(child:metric('Weight',Icons.monitor_weight_outlined,Colors.indigo))]),gap(),Row(children:[Expanded(child:metric('Blood pressure',Icons.monitor_heart_outlined,Colors.orange)),const SizedBox(width:12),Expanded(child:metric('Water intake',Icons.water_drop_outlined,Colors.blue))]),gap(20),const SectionTitle('Records','Latest measurements first'),gap(),if(vitals.isEmpty)const EmptyPanel(Icons.monitor_heart_outlined,'No records yet.'),for(final v in vitals)Padding(padding:const EdgeInsets.only(bottom:8),child:Panel(padding:const EdgeInsets.all(8),child:ListTile(title:Text('${v['kind']}: ${v['value']} ${units(v['kind'] as String)}'),subtitle:Text(dayKey(DateTime.parse(v['created_at'] as String).toLocal())),trailing:IconButton(onPressed:saving?null:()async{if(await confirmDelete('record')&&mounted)await action(()async{await db.from('vitals').delete().eq('id',v['id']).eq('user_id',uid);});},icon:const Icon(Icons.delete_outline))))),gap(),const Text('These are manually entered records, not diagnoses or sensor measurements.',style:TextStyle(color:muted))]);
   Future<void> addVital()async{final value=TextEditingController();String kind='Weight';final record=await showDialog<RowData>(context:context,builder:(c)=>StatefulBuilder(builder:(c,refresh)=>AlertDialog(title:const Text('Add health record'),content:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,children:[DropdownButton<String>(isExpanded:true,value:kind,items:['Weight','Heart rate','Blood pressure','Water intake'].map((k)=>DropdownMenuItem(value:k,child:Text(k))).toList(),onChanged:(v){if(v!=null)refresh(()=>kind=v);}),gap(),TextField(controller:value,maxLength:50,keyboardType:kind=='Blood pressure'?TextInputType.text:const TextInputType.numberWithOptions(decimal:true),decoration:InputDecoration(labelText:units(kind),hintText:kind=='Blood pressure'?'120/80':null))])),actions:[TextButton(onPressed:()=>Navigator.pop(c),child:const Text('Cancel')),FilledButton(onPressed:(){final text=value.text.trim();final n=double.tryParse(text);final valid=kind=='Blood pressure'?RegExp(r'^\d{2,3}/\d{2,3}$').hasMatch(text):n!=null&&n.isFinite&&n>0;if(!valid){message(c,'Enter a valid positive measurement.');return;}Navigator.pop(c,{'kind':kind,'value':text});},child:const Text('Save'))])));await Future<void>.delayed(const Duration(milliseconds:350));value.dispose();if(record!=null&&mounted)await action(()async{await db.from('vitals').insert({...record,'user_id':uid});});}
   Widget profilePage() => ProfilePage(
