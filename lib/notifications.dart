@@ -4,6 +4,7 @@ import 'package:permission_handler/permission_handler.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'ui.dart';
+import 'medicine_schedule.dart';
 
 typedef Dose = Map<String, dynamic>;
 
@@ -76,7 +77,7 @@ class Reminders {
     if (!ok) throw StateError('Android did not schedule the alarm.');
   }
 
-  // One future daily occurrence per medicine, for the next seven days.
+  // Recurrence-aware future occurrences. Custom dates are explicit.
   // Re-opening the app extends the schedule. Existing snoozes are preserved.
   static Future<void> schedule(String uid, Dose medicine) async {
     await init();
@@ -84,14 +85,12 @@ class Reminders {
     final db = Supabase.instance.client;
     final now = DateTime.now();
     final active = await Alarm.getAlarms();
-    for (int i = 0; i < 7; i++) {
-      final when = DateTime(now.year, now.month, now.day + i,
-          medicine['hour'] as int, medicine['minute'] as int);
-      if (!when.isAfter(DateTime.now())) continue;
+    for (final when in nextAlarms(medicine, now)) {
       final date = dayKey(when);
       await db.from('medicine_doses').upsert({
         'user_id': uid, 'medicine_id': medicine['id'],
         'medicine_name': medicine['name'], 'dose': medicine['dose'],
+        'units_per_dose': medicine['units_per_dose'] ?? 1,
         'day': date, 'scheduled_at': when.toUtc().toIso8601String(),
       }, onConflict: 'user_id,medicine_id,day', ignoreDuplicates: true);
       final row = await db.from('medicine_doses').select()

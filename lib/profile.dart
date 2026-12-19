@@ -8,10 +8,13 @@ class ProfilePage extends StatelessWidget {
   final void Function(String, int) onSave;
   final VoidCallback? onAppointments, onActivity, onSignOut;
   final bool saving;
+  final Map<String,dynamic> health;
+  final VoidCallback? onHealthEdit;
 
   const ProfilePage({super.key, required this.userName, required this.onSave,
     this.email = '', this.stepGoal = 10000, this.onAppointments,
-    this.onActivity, this.onSignOut, this.saving = false});
+    this.onActivity, this.onSignOut, this.saving = false,
+    this.health = const {}, this.onHealthEdit});
 
   Future<void> edit(BuildContext context) async {
     final name = TextEditingController(text: userName);
@@ -62,6 +65,17 @@ class ProfilePage extends StatelessWidget {
           icon: const Icon(Icons.edit_outlined), label: const Text('Edit name & step goal')),
       ])),
       const SizedBox(height: 16),
+      if (onHealthEdit != null) ...[
+        Panel(child: Column(crossAxisAlignment: CrossAxisAlignment.start,children:[
+          const Text('Personal health details',style:TextStyle(fontWeight:FontWeight.bold,fontSize:18)),
+          ListTile(contentPadding:EdgeInsets.zero,leading:const Icon(Icons.height),title:const Text('Height'),trailing:Text(health['height_cm']==null?'Not set':"${health['height_cm']} cm")),
+          ListTile(contentPadding:EdgeInsets.zero,leading:const Icon(Icons.monitor_weight_outlined),title:const Text('Weight'),trailing:Text(health['weight_kg']==null?'Not set':"${health['weight_kg']} kg")),
+          ListTile(contentPadding:EdgeInsets.zero,leading:const Icon(Icons.bloodtype_outlined),title:const Text('Blood group'),trailing:Text(health['blood_group']?.toString()??'Unknown')),
+          ListTile(contentPadding:EdgeInsets.zero,leading:const Icon(Icons.water_drop_outlined),title:const Text('Water goal'),trailing:Text(health['water_goal_ml']==null?'Not set':"${health['water_goal_ml']} mL")),
+          OutlinedButton.icon(onPressed:saving?null:onHealthEdit,icon:const Icon(Icons.edit_outlined),label:const Text('Edit health details')),
+        ])),
+        const SizedBox(height:16),
+      ],
       if (onAppointments != null || onActivity != null || onSignOut != null)
         Panel(child: Column(children: [
           if (onAppointments != null) ListTile(leading: const Icon(Icons.calendar_month),

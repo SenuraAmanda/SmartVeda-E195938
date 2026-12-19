@@ -6,6 +6,7 @@ class Dashboard extends StatelessWidget {
   final String userName;
   final ValueChanged<int> onOpenTab;
   final Widget? activityCard;
+  final Widget? stockWarning, wellnessCard;
   final List<Widget> medicineCards;
   final String medicineSummary;
   final Map<String, String> healthValues;
@@ -15,7 +16,7 @@ class Dashboard extends StatelessWidget {
   final String? error;
 
   const Dashboard({super.key, required this.userName,
-    required this.onOpenTab, this.activityCard,
+    required this.onOpenTab, this.activityCard, this.stockWarning, this.wellnessCard,
     this.medicineCards = const [],
     this.medicineSummary = 'Your daily schedule',
     this.healthValues = const {}, this.onAppointments,
@@ -47,6 +48,8 @@ class Dashboard extends StatelessWidget {
         if (loading) const LinearProgressIndicator(),
         if (error != null) Panel(child: Text(error!, style: const TextStyle(color: Colors.red))),
         activityCard ?? previewActivity(),
+        if (wellnessCard != null) ...[const SizedBox(height: 12), wellnessCard!],
+        if (stockWarning != null) ...[const SizedBox(height: 12), stockWarning!],
         const SizedBox(height: 24),
         section('Medicine reminders', medicineSummary, 1),
         const SizedBox(height: 12),
